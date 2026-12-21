@@ -1,74 +1,72 @@
-const QUOTE_CLEANUP_REGEX = /"|“|”/gm;
+const STORAGE_KEY_QUOTES = 'we4kw.cachedQuotes';
+const MAX_CACHED_QUOTES = 25;
 
-function extractQuotes(htmlString) {
-  const parsedElements = $.parseHTML(htmlString);
-  const $elements = $(parsedElements);
+const quoteDeckState = { deck: [], lastKey: '' };
 
-  const quotes = [];
-
-  $elements.find('.quoteText').each(function (index, element) {
-    const $element = $(element);
-    const quoteWithAuthorText = $element
-      .html()
-      .trim()
-      .replaceAll(QUOTE_CLEANUP_REGEX, '');
-    const authorElement = $element.children('.authorOrTitle');
-    const [quote] = quoteWithAuthorText.split('―');
-
-    if (quote && authorElement) {
-      const trimmedQuote = quote.trim();
-      const wordCount = trimmedQuote.split(/\s+/).length;
-      if (wordCount <= 50) {
-        quotes.push({
-          quote: trimmedQuote,
-          author: authorElement.text().replaceAll(',', '').trim(),
-        });
-      }
-    }
-  });
-
-  return quotes;
+function getQuoteFromCatalog() {
+  const pool =
+    typeof GOODREADS_QUOTES_POOL !== 'undefined' && Array.isArray(GOODREADS_QUOTES_POOL)
+      ? GOODREADS_QUOTES_POOL
+      : [];
+  const pick = drawFromShuffledDeck(pool, quoteDeckState, 'quote');
+  return pick ? { quote: pick.quote, author: pick.author } : null;
 }
 
-const getRandomQuote = (extractedQuotes) => {
-  if (!Array.isArray(extractedQuotes) || extractedQuotes.length === 0) {
-    return { quote: 'No quotes available', author: 'Computer' };
+function getCachedQuotes() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_QUOTES);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (err) {
+    return [];
   }
+}
 
-  // Generate a random index to select a random quote from the array
-  const randomIndex = Math.floor(Math.random() * extractedQuotes.length);
+function saveCachedQuote(quoteObj) {
+  try {
+    const existing = getCachedQuotes().filter((q) => q.quote !== quoteObj.quote);
+    existing.unshift(quoteObj);
+    localStorage.setItem(
+      STORAGE_KEY_QUOTES,
+      JSON.stringify(existing.slice(0, MAX_CACHED_QUOTES))
+    );
+  } catch (err) {
+    // Ignore storage quota errors
+  }
+}
 
-  // Retrieve and return the randomly selected quote object
-  return extractedQuotes[randomIndex];
-};
-
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+function getFallbackQuote() {
+  const cached = getCachedQuotes();
+  if (cached.length > 0) {
+    return cached[Math.floor(Math.random() * cached.length)];
+  }
+  return { quote: 'No quotes available', author: 'Computer' };
+}
 
 async function fetchRandomQuote() {
-  let attempts = 0;
-  while (attempts < 5) {
-    if (attempts > 0) {
-      await sleep(1000);
-    }
-    const randomPage = Math.floor(Math.random() * 100) + 1;
+  const fromCatalog = getQuoteFromCatalog();
+  if (fromCatalog) {
+    return fromCatalog;
+  }
+
+  for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const response = await fetch(
-        `https://www.goodreads.com/quotes?page=${randomPage}`,
-        {
-          headers: {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
-          }
+      const data = await fetchJsonWithTimeout('https://dummyjson.com/quotes/random', 5000);
+      if (data && typeof data.quote === 'string' && typeof data.author === 'string') {
+        const trimmedQuote = data.quote.trim();
+        const trimmedAuthor = data.author.trim() || 'Unknown';
+        const wordCount = trimmedQuote.split(/\s+/).length;
+        if (trimmedQuote.length > 0 && wordCount <= 50) {
+          const quoteObj = { quote: trimmedQuote, author: trimmedAuthor };
+          saveCachedQuote(quoteObj);
+          return quoteObj;
         }
-      );
-      const htmlContent = await response.text();
-      const extractedQuotes = extractQuotes(htmlContent);
-      if (extractedQuotes.length > 0) {
-        return getRandomQuote(extractedQuotes);
       }
     } catch (error) {
-      console.error('Error fetching quotes page:', error);
+      console.warn('Error fetching quote:', error);
     }
-    attempts++;
   }
-  return { quote: 'No short quotes available', author: 'Computer' };
+
+  return getFallbackQuote();
 }

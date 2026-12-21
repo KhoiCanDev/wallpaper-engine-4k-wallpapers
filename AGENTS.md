@@ -1,0 +1,72 @@
+# Agent Guidelines — Wallpaper Engine 4K Wallpapers
+
+Instructions for AI coding assistants working on this repository. Distilled from the official Wallpaper Engine Web Wallpaper AI Reference ([docs/wallpaper-engine-ai-reference.md](docs/wallpaper-engine-ai-reference.md) / `https://docs.wallpaperengine.io/web/ai-reference.md`) and tailored to this project's architecture.
+
+---
+
+## 1. Project Structure & Build Workflow
+
+- **Source files (edit these)**:
+  - `index.html`, `style.css`, `script.js`, `project.json`, `preview.jpg`
+  - `fonts/*.woff2` — locally bundled Latin fonts (no external Google Fonts `@import` or CDNs)
+  - `scrapers/` — standalone Node.js scrapers (`enrich.js`, `goodreads-scraper.js`, `utils.js`), run on demand via `npm run enrich` to grow `catalogs/quotes-catalog.json`, and never included in `dist/`
+  - `catalogs/quotes-catalog.json` — persistent growing Goodreads quotes JSON catalog (<= 50 words, with `likes` and `tags`; `npm run enrich` merges new scraped pages into it and `build.js` injects `{ quote, author }` directly into `dist/bundle.js`)
+  - `services/wallpaper-service.js` — live Bing (`bing.biturl.top` + `peapix.com/bing/feed`) and Windows Spotlight (`peapix.com/spotlight/feed`) fetching, `fetchJsonWithTimeout`, and offline fallback
+  - `services/quote-service.js` — Goodreads catalog shuffle + `dummyjson.com` / `localStorage` fallback
+  - `services/clock-service.js` — system clock formatter
+  - `services/audio-visualizer.js` — FPS-limited `<canvas>` visualizer (`orb`, `bars`, `wave`, `glow`, `off`)
+  - **Build & Catalog Enrichment**:
+    - Run `npm run enrich` whenever you want to scrape new entries into `catalogs/quotes-catalog.json`.
+    - Run `npm run build` (`node build.js`) after any change. It reads `catalogs/quotes-catalog.json` offline from disk, injects `{ quote, author }` into `dist/bundle.js`, minifies JS (`dist/bundle.js`), CSS (`dist/style.css`), `dist/project.json`, and `dist/index.html`, and copies `fonts/*.woff2` and `preview.jpg`.
+  - **Never edit `dist/` directly.** Always import/copy `dist/` (never root with `node_modules/` or `.git/`) into Wallpaper Engine's project folder (`wallpaper_engine\projects\myprojects\...`, via **Edit > Open in Explorer**).
+
+---
+
+## 2. Wallpaper Engine Runtime Rules (CEF on Windows)
+
+- **Work offline**:
+  - Every asset required to render the wallpaper (scripts, styles, fonts, fallback image) must live in the project folder and load via relative paths (`./...`, never leading `/`).
+  - Never add `<script src="https://...">`, `<link href="https://...">`, or CSS `@import url("https://...")`—external page resources block `load` and delay Wallpaper Engine's initial property events.
+  - Web APIs (`fetch()`) are optional extras: always apply an `AbortController` timeout and provide a `localStorage` or bundled fallback.
+- **CORS from `file:///` (`Origin: null`)**:
+  - Modern Wallpaper Engine CEF enforces CORS on `fetch()`. Only endpoints that send `Access-Control-Allow-Origin: *` or `null` work directly from JS (e.g., `bing.biturl.top`, `peapix.com`, `dummyjson.com`, `api.open-meteo.com`, `api.bigdatacloud.net`).
+  - Endpoints without CORS headers (e.g., `goodreads.com`) fail in `fetch()`. Keep `catalogs/quotes-catalog.json` (injected at build time) for Goodreads and use live CORS-open feeds (`bing.biturl.top`, `peapix.com`) for 4K wallpapers.
+- **Browser restrictions**:
+  - No `<iframe>` embeds, `window.open()`, links (`<a>`), `alert()`, downloads, printing, or URL mutations (`location.hash`, `history.pushState`/`replaceState`).
+  - No keyboard input, right/middle click, mouse wheel, touch, `dblclick`, or modifier keys.
+  - Timer callbacks (`setTimeout`/`setInterval`) do not receive extra arguments after the delay—use closures.
+  - Prefix all `localStorage` keys uniquely for this wallpaper (`we4kw.*`); never call `localStorage.clear()`.
+  - Never set `transform` or `filter` on `document.documentElement` (`<html>`).
+
+---
+
+## 3. Listeners, Performance & Audio Visualizer
+
+- **Top-level registration**:
+  - Initialize `window.wallpaperPropertyListener` and `window.wallpaperRegisterAudioListener` **once at top level** while the page loads (`bundle.js` at the end of `<body>`), never inside `DOMContentLoaded`, `window.onload`, timeouts, or promises.
+  - Always check each property key (`if (properties.mykey)`) before reading `.value`. Combo values are strings; color values are `"r g b"` strings in `0..1` range.
+- **Performance**:
+  - **Idle zero-CPU**: Only update DOM text (`#clock`, `#countdown`) once per second when the string changes; skip canvas clears/draws when audio is silent and bars/orb have settled.
+  - **FPS limit**: Apply `properties.fps` from `applyGeneralProperties` (default `30` FPS until received) in every `requestAnimationFrame` loop.
+  - **Pause handling**: Stop animations, timers, and background fetches in `setPaused(isPaused)`.
+  - **Canvas sizing & rendering**: Size `#audio-canvas` directly to `window.innerWidth` × `window.innerHeight` (do not multiply by `devicePixelRatio`) on `resize`; avoid `ctx.shadowBlur`, `ctx.filter: blur()`, and per-frame object/gradient/array allocations.
+  - **CSS**: Animate only `transform` and `opacity`; support any aspect ratio including ultrawide (21:9) and portrait.
+
+---
+
+## 4. `project.json` & Workshop Publishing Rules
+
+- **Editor sync**: Close the Wallpaper Engine editor (**File > Quit**) before editing `project.json` on disk, then reopen (**File > Open Recent**); otherwise the editor overwrites the file with its in-memory copy.
+- **Locked/validated keys**:
+  - Never alter `type`, `file`, `preview`, `version`, `workshopid`, or `workshopurl`.
+  - `tags` must hold **exactly one** official Wallpaper Engine genre (currently `["Nature"]`); extra or custom tags risk an account ban.
+  - Keep `contentrating`, `ratingsex`, and `ratingviolence` consistent (`"Everyone"`, `"none"`, `"none"`).
+  - Never use reserved property keys (`volume`, `rate`, `alignment*`, `schemecolor`, `audioprocessing`, `wec_*`, `wcc_*`).
+  - Slider decimals require `"fraction": true` with `precision` (decimals + 1) and `step` in `{1, 0.1, 0.01, 0.001}`; whole-number sliders use `"fraction": false` without `precision`/`step`.
+- **Publishing**: Never automate Steam Workshop uploads via `steamcmd`, Steamworks SDK, or web scripts. Publishing/updating is only done manually in the Wallpaper Engine app (**Workshop > Share Wallpaper on Workshop**).
+
+---
+
+## 5. Full Reference
+
+For media integration, directory/file properties, localization, RGB/iCUE LEDs, or WebGL shader templates, read [docs/wallpaper-engine-ai-reference.md](docs/wallpaper-engine-ai-reference.md).

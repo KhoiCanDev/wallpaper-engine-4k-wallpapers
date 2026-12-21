@@ -1,10 +1,11 @@
 {
   "name": "wallpaper-engine-4k-wallpapers",
   "version": "1.0.0",
-  "description": "Daily Bing Wallpaper in 4K with random quotes for Wallpaper Engine",
+  "description": "4K Bing & Windows Spotlight wallpaper with curated quotes, clock, weather/countdown, and audio visualizer for Wallpaper Engine",
   "main": "script.js",
   "scripts": {
-    "build": "node build.js"
+    "build": "node build.js",
+    "enrich": "node scrapers/enrich.js"
   },
   "devDependencies": {
     "esbuild": "^0.28.1"

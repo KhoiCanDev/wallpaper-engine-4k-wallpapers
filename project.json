@@ -1,6 +1,6 @@
 {
 	"contentrating": "Everyone",
-	"description": "Daily Wallpaper in 4K\r\nWith random quotes\r\nRefresh interval 10 minutes\r\n",
+	"description": "4K Daily Wallpapers (Bing & Windows Spotlight) with typewriter quotes, digital clock, live weather or countdown timer, and an audio-reactive visualizer.\r\n\r\nFeatures:\r\n• Dual 4K Sources: Bing Daily & Windows Spotlight with smooth preloaded transitions and offline fallback\r\n• Curated Quotes: 420+ bundled Goodreads quotes with typewriter effect and dedicated-line author attribution\r\n• Audio Visualizer: Centered Orb, Bottom Bars, Mirrored Wave, and Bass Glow with Scheme/Custom color, sensitivity, opacity, size, FPS throttling, and Auto/Manual taskbar offset\r\n• Bottom-Left Display: Live Weather (day/night icons, Lat/Lon or auto-IP location) or rotation Countdown Timer\r\n• Custom Typography & Styling: 10 bundled monospace fonts, glass panel or minimalist text shadow, and custom colors\r\n• Rotation & Controls: 10/20/30 minute intervals plus instant randomize button",
 	"file": "index.html",
 	"general": {
 		"properties": {
@@ -26,8 +26,8 @@
 						"value": "bing"
 					},
 					{
-						"label": "Wallhaven (Popular 4K)",
-						"value": "wallhaven"
+						"label": "Windows Spotlight (4K)",
+						"value": "spotlight"
 					}
 				]
 			},
@@ -72,6 +72,7 @@
 				]
 			},
 			"weatherlocation": {
+				"condition": "bottomleftmode.value == 'weather'",
 				"order": 140,
 				"text": "Weather (Lat,Lon)",
 				"type": "textinput",
@@ -187,6 +188,7 @@
 				]
 			},
 			"countdownfont": {
+				"condition": "bottomleftmode.value != 'off'",
 				"order": 230,
 				"text": "Countdown Font Style",
 				"type": "combo",
@@ -264,8 +266,130 @@
 				"text": "Overlay Panel / Shadow Glow Color",
 				"type": "color",
 				"value": "0.0392156862745098 0.0392156862745098 0.0392156862745098"
+			},
+			"audio_group": {
+				"order": 400,
+				"text": "Audio Visualizer Settings",
+				"type": "group",
+				"value": ""
+			},
+			"audiomode": {
+				"order": 410,
+				"text": "Visualizer Style",
+				"type": "combo",
+				"value": "orb",
+				"options": [
+					{
+						"label": "Off",
+						"value": "off"
+					},
+					{
+						"label": "Centered Orb",
+						"value": "orb"
+					},
+					{
+						"label": "Bottom Bars",
+						"value": "bars"
+					},
+					{
+						"label": "Mirrored Wave",
+						"value": "wave"
+					},
+					{
+						"label": "Bass Glow",
+						"value": "glow"
+					}
+				]
+			},
+			"audiocolormode": {
+				"condition": "audiomode.value != 'off'",
+				"order": 420,
+				"text": "Visualizer Color Mode",
+				"type": "combo",
+				"value": "scheme",
+				"options": [
+					{
+						"label": "Match Text / Scheme Color",
+						"value": "scheme"
+					},
+					{
+						"label": "Custom Color",
+						"value": "custom"
+					}
+				]
+			},
+			"audiocolor": {
+				"condition": "audiomode.value != 'off' && audiocolormode.value == 'custom'",
+				"order": 430,
+				"text": "Custom Visualizer Color",
+				"type": "color",
+				"value": "1 1 1"
+			},
+			"audiosensitivity": {
+				"condition": "audiomode.value != 'off'",
+				"fraction": true,
+				"max": 3,
+				"min": 0.2,
+				"order": 440,
+				"precision": 2,
+				"step": 0.1,
+				"text": "Sensitivity",
+				"type": "slider",
+				"value": 1
+			},
+			"audioopacity": {
+				"condition": "audiomode.value != 'off'",
+				"fraction": false,
+				"max": 100,
+				"min": 10,
+				"order": 450,
+				"text": "Visualizer Opacity (%)",
+				"type": "slider",
+				"value": 60
+			},
+			"audioheight": {
+				"condition": "audiomode.value == 'bars' || audiomode.value == 'wave' || audiomode.value == 'orb'",
+				"fraction": false,
+				"max": 40,
+				"min": 5,
+				"order": 460,
+				"text": "Visualizer Height / Size (%)",
+				"type": "slider",
+				"value": 15
+			},
+			"audiobottomoffsetmode": {
+				"condition": "audiomode.value == 'bars' || audiomode.value == 'wave'",
+				"order": 470,
+				"text": "Taskbar Offset Mode",
+				"type": "combo",
+				"value": "auto",
+				"options": [
+					{
+						"label": "Auto (Detect Taskbar)",
+						"value": "auto"
+					},
+					{
+						"label": "Manual Override",
+						"value": "manual"
+					}
+				]
+			},
+			"audiobottomoffset": {
+				"condition": "(audiomode.value == 'bars' || audiomode.value == 'wave') && audiobottomoffsetmode.value == 'manual'",
+				"fraction": false,
+				"max": 250,
+				"min": 0,
+				"order": 480,
+				"text": "Manual Bottom Offset (px)",
+				"type": "slider",
+				"value": 48
+			},
+			"audiogroupend": {
+				"order": 499,
+				"type": "groupend"
 			}
-		}
+		},
+		"supportsaudioprocessing": true
 	},
 	"preview": "preview.jpg",
 	"ratingsex": "none",

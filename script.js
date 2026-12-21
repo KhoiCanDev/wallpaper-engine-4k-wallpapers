@@ -1,6 +1,26 @@
 let imageRotationTime = 10 * 60 * 1000; // Minimum time before changing wallpaper again (in milliseconds)
 let typedInstance = null;
 let isRandomizing = false;
+let isWallpaperPaused = false;
+let renderGeneration = 0;
+
+let rotationTimeout = null;
+let countdownInterval = null;
+let clockInterval = null;
+let weatherFetchInterval = null;
+
+let bottomLeftMode = 'off';
+let weatherLocation = '';
+let nextChangeTime = 0;
+let pausedRemainingMs = null;
+let lastClockText = '';
+let lastCountdownText = '';
+let isInitialLoad = true;
+let hasStartedInitialRender = false;
+let initialStartTimer = null;
+let startedWithSource = null;
+
+const STORAGE_KEY_WEATHER = 'we4kw.lastWeather';
 
 const fontMapping = {
   sharetechmono: "'Share Tech Mono', monospace",
@@ -13,49 +33,94 @@ const fontMapping = {
   courierprime: "'Courier Prime', monospace",
   vt323: "'VT323', monospace",
   spacemono: "'Space Mono', monospace",
-  monospace: "monospace"
+  monospace: 'monospace'
 };
 
-function preloadImage(url) {
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function preloadImage(url, timeoutMs = 15000) {
   return new Promise((resolve, reject) => {
     const img = new Image();
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        img.src = '';
+        reject(new Error(`Image preload timed out: ${url}`));
+      }
+    }, timeoutMs);
+
+    img.onload = () => {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        resolve(url);
+      }
+    };
+    img.onerror = () => {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        reject(new Error(`Image failed to load: ${url}`));
+      }
+    };
+    img.referrerPolicy = 'no-referrer';
     img.src = url;
-    img.onload = () => resolve();
-    img.onerror = (err) => reject(err);
   });
 }
 
-async function updateWallpaper() {
+async function updateWallpaper(generation) {
   const bgElement = document.getElementById('bg');
+  if (!bgElement) return;
 
   try {
     const wallpaperData = await fetchRandomWallpaper();
+    if (generation !== renderGeneration) return;
+
     const { url, color } = wallpaperData;
 
     // Set the body background color to transition to the new color
     document.body.style.backgroundColor = color || '#555555';
     bgElement.classList.add('fading');
 
-    // Preload the image in parallel with the 1s fade-out animation
     const fadeOutPromise = new Promise((resolve) => setTimeout(resolve, 1000));
-    const preloadPromise = preloadImage(url);
+    let resolvedUrl = url;
+    try {
+      await Promise.all([fadeOutPromise, preloadImage(url)]);
+      saveCachedWallpaper({ url, color });
+    } catch (imgErr) {
+      console.warn('Wallpaper image failed to load:', imgErr.message || imgErr);
+      const cached = typeof getCachedWallpaper === 'function' ? getCachedWallpaper() : null;
+      if (cached && cached.url && cached.url !== url) {
+        try {
+          await preloadImage(cached.url);
+          resolvedUrl = cached.url;
+        } catch (cacheErr) {
+          resolvedUrl = FALLBACK_WALLPAPER.url;
+          await preloadImage(resolvedUrl).catch(() => {});
+        }
+      } else if (url !== FALLBACK_WALLPAPER.url) {
+        resolvedUrl = FALLBACK_WALLPAPER.url;
+        await preloadImage(resolvedUrl).catch(() => {});
+      }
+    }
 
-    // Wait for both the fade-out and the image preloading to complete
-    await Promise.all([fadeOutPromise, preloadPromise]);
+    if (generation !== renderGeneration) return;
 
-    bgElement.style.backgroundImage = `url(${url})`;
+    bgElement.style.backgroundImage = `url("${resolvedUrl}")`;
     bgElement.classList.remove('fading');
   } catch (error) {
     console.error('Error updating wallpaper:', error);
     bgElement.classList.remove('fading');
   }
 }
-
-let countdownInterval = null;
-let bottomLeftMode = 'off';
-let weatherLocation = '';
-let weatherFetchInterval = null;
-let nextChangeTime = 0;
 
 function getWeatherEmoji(code, isDay) {
   if (code === 0) return isDay ? '☀️' : '🌙';
@@ -70,13 +135,25 @@ function getWeatherEmoji(code, isDay) {
   return '🌡️';
 }
 
+function getCachedWeather() {
+  try {
+    return localStorage.getItem(STORAGE_KEY_WEATHER) || '';
+  } catch (err) {
+    return '';
+  }
+}
+
+function saveCachedWeather(text) {
+  try {
+    localStorage.setItem(STORAGE_KEY_WEATHER, text);
+  } catch (err) {
+    // Ignore storage quota errors
+  }
+}
+
 async function fetchWeather() {
   const el = document.getElementById('countdown');
-  if (!el) return;
-
-  if (bottomLeftMode !== 'weather') {
-    return;
-  }
+  if (!el || bottomLeftMode !== 'weather' || isWallpaperPaused) return;
 
   try {
     let lat = 51.5074; // Default to London
@@ -97,13 +174,13 @@ async function fetchWeather() {
 
           // Reverse geocode to get city name for custom coordinates
           try {
-            const revRes = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`);
-            if (revRes.ok) {
-              const revData = await revRes.json();
-              cityName = revData.city || revData.locality || `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
-            }
+            const revData = await fetchJsonWithTimeout(
+              `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`,
+              6000
+            );
+            cityName = revData.city || revData.locality || `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
           } catch (err) {
-            console.error('Reverse geocoding failed:', err);
+            console.warn('Reverse geocoding failed:', err);
             cityName = `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
           }
         }
@@ -111,42 +188,52 @@ async function fetchWeather() {
     }
 
     if (!hasCoords) {
-      // Auto-IP Geolocation
+      // Auto-IP Geolocation (HTTPS + CORS enabled)
       try {
-        const ipRes = await fetch('https://ip-api.com/json/');
-        const ipData = await ipRes.json();
-        if (ipData.lat !== undefined && ipData.lon !== undefined) {
-          lat = ipData.lat;
-          lon = ipData.lon;
-          cityName = ipData.city || 'Local';
+        const ipData = await fetchJsonWithTimeout(
+          'https://api.bigdatacloud.net/data/reverse-geocode-client?localityLanguage=en',
+          6000
+        );
+        if (typeof ipData.latitude === 'number' && typeof ipData.longitude === 'number') {
+          lat = ipData.latitude;
+          lon = ipData.longitude;
+          cityName = ipData.city || ipData.locality || 'Local';
         }
       } catch (err) {
-        console.error('IP Geolocation failed, using default:', err);
+        console.warn('IP Geolocation failed, using default:', err);
       }
     }
 
     // Query Open-Meteo Forecast API
     const forecastUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,is_day`;
-    const response = await fetch(forecastUrl);
-    if (response.ok) {
-      const data = await response.json();
-      if (data && data.current) {
-        const temp = Math.round(data.current.temperature_2m);
-        const isDay = data.current.is_day === 1;
-        const emoji = getWeatherEmoji(data.current.weather_code, isDay);
-        if (bottomLeftMode === 'weather') {
-          el.innerText = `${emoji} ${temp}°C ${cityName}`;
-          el.style.display = 'block';
-        }
+    const data = await fetchJsonWithTimeout(forecastUrl, 8000);
+    if (data && data.current) {
+      const temp = Math.round(data.current.temperature_2m);
+      const isDay = data.current.is_day === 1;
+      const emoji = getWeatherEmoji(data.current.weather_code, isDay);
+      const weatherText = `${emoji} ${temp}°C ${cityName}`;
+      saveCachedWeather(weatherText);
+      if (bottomLeftMode === 'weather') {
+        el.innerText = weatherText;
+        el.style.display = 'block';
       }
+      return;
     }
   } catch (error) {
-    console.error('Error fetching weather:', error);
+    console.warn('Error fetching weather:', error);
+  }
+
+  // Fallback to cached weather when offline
+  const cachedWeather = getCachedWeather();
+  if (cachedWeather && bottomLeftMode === 'weather') {
+    el.innerText = cachedWeather;
+    el.style.display = 'block';
   }
 }
 
 function startWeatherLoop() {
-  if (weatherFetchInterval) clearInterval(weatherFetchInterval);
+  stopWeatherLoop();
+  if (isWallpaperPaused || bottomLeftMode !== 'weather') return;
   fetchWeather();
   weatherFetchInterval = setInterval(fetchWeather, 15 * 60 * 1000);
 }
@@ -165,6 +252,7 @@ function updateCountdownDisplay() {
   if (bottomLeftMode !== 'countdown') {
     if (bottomLeftMode !== 'weather') {
       el.style.display = 'none';
+      lastCountdownText = '';
     }
     return;
   }
@@ -172,63 +260,147 @@ function updateCountdownDisplay() {
   const timeLeft = nextChangeTime - Date.now();
   if (timeLeft <= 0) {
     el.style.display = 'none';
+    lastCountdownText = '';
     return;
   }
 
   el.style.display = 'block';
-  const minutes = Math.floor(timeLeft / 60000);
-  const seconds = Math.floor((timeLeft % 60000) / 1000);
-  el.innerText = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+  const totalSeconds = Math.ceil(timeLeft / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  const formatted = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+  if (formatted !== lastCountdownText) {
+    el.innerText = formatted;
+    lastCountdownText = formatted;
+  }
+}
+
+function stopCountdown() {
+  if (countdownInterval) {
+    clearInterval(countdownInterval);
+    countdownInterval = null;
+  }
 }
 
 function startCountdown(duration) {
   nextChangeTime = Date.now() + duration;
-  if (countdownInterval) clearInterval(countdownInterval);
+  stopCountdown();
   updateCountdownDisplay();
-  countdownInterval = setInterval(updateCountdownDisplay, 200);
+  countdownInterval = setInterval(updateCountdownDisplay, 1000);
+}
+
+function clearRotationTimer() {
+  if (rotationTimeout) {
+    clearTimeout(rotationTimeout);
+    rotationTimeout = null;
+  }
+}
+
+function scheduleNextRotation(durationMs) {
+  clearRotationTimer();
+  pausedRemainingMs = null;
+
+  if (bottomLeftMode === 'countdown') {
+    startCountdown(durationMs);
+  } else {
+    nextChangeTime = Date.now() + durationMs;
+  }
+
+  if (isWallpaperPaused) {
+    pausedRemainingMs = durationMs;
+    return;
+  }
+
+  rotationTimeout = setTimeout(() => {
+    rotationTimeout = null;
+    if (!isWallpaperPaused) {
+      generateText();
+    }
+  }, durationMs);
+}
+
+function cleanupTypedInstance() {
+  if (typedInstance) {
+    try {
+      typedInstance.freeze();
+      typedInstance.destroy(false);
+    } catch (err) {
+      // Ignore destroy errors if interrupted mid-flight
+    }
+    typedInstance = null;
+  }
+  document.head.querySelectorAll('style').forEach((styleEl) => {
+    if (styleEl.textContent && styleEl.textContent.includes('[data-typeit-id]')) {
+      styleEl.remove();
+    }
+  });
 }
 
 async function generateText() {
+  const generation = ++renderGeneration;
+  startedWithSource = currentWallpaperSource;
+  clearRotationTimer();
+  stopCountdown();
+
   try {
     if (bottomLeftMode === 'countdown') {
-      if (countdownInterval) {
-        clearInterval(countdownInterval);
-      }
       const el = document.getElementById('countdown');
       if (el) el.style.display = 'none';
+      lastCountdownText = '';
     }
 
-    // Recreate the TypeIt instance to completely clear the queue and avoid duplicate queue execution
-    if (typedInstance) {
-      typedInstance.destroy();
-    }
-    document.getElementById('typing').innerHTML = '';
-    typedInstance = new TypeIt('#typing', { speed: 40 });
+    cleanupTypedInstance();
+    const typingEl = document.getElementById('typing');
+    if (typingEl) typingEl.innerHTML = '';
 
-    const quoteObj = await fetchRandomQuote();
-    await updateWallpaper();
+    // Fetch quote and wallpaper in parallel so slow/failing quotes never block the wallpaper
+    const wallpaperPromise = updateWallpaper(generation);
+    const quotePromise = fetchRandomQuote();
 
-    const { quote, author } = quoteObj;
+    const quoteObj = await quotePromise;
+    if (generation !== renderGeneration) return;
 
-    typedInstance
-      .pause(1000)
-      .type(quote)
-      .type(`<strong>- ${author}</strong>`)
-      .exec(() => {
-        const cursor = document.querySelector('.ti-cursor');
-        if (cursor) cursor.style.display = 'none';
-        if (bottomLeftMode === 'countdown') {
-          startCountdown(imageRotationTime);
-        }
-      })
-      .pause(imageRotationTime)
-      .flush(() => {
-        generateText();
-      });
+    const safeQuote = escapeHtml(quoteObj.quote);
+    const safeAuthor = escapeHtml(quoteObj.author);
+
+    const typingCompletePromise = new Promise((resolve) => {
+      if (!typingEl) {
+        resolve();
+        return;
+      }
+      const targetSpan = document.createElement('span');
+      typingEl.replaceChildren(targetSpan);
+      typedInstance = new TypeIt(targetSpan, { speed: 40 });
+      typedInstance
+        .pause(500)
+        .type(safeQuote)
+        .break()
+        .type(`<strong>- ${safeAuthor}</strong>`)
+        .exec(() => {
+          const cursor = typingEl.querySelector('.ti-cursor');
+          if (cursor) {
+            if (typeof cursor.getAnimations === 'function') {
+              cursor.getAnimations().forEach((anim) => anim.cancel());
+            }
+            cursor.remove();
+          }
+          resolve();
+        })
+        .go();
+    });
+
+    await Promise.all([wallpaperPromise, typingCompletePromise]);
+    if (generation !== renderGeneration) return;
+
+    scheduleNextRotation(imageRotationTime);
   } catch (error) {
-    console.error('Error generating text:', error);
-    // Retry after 5 seconds on error
-    setTimeout(generateText, 5000);
+    console.error('Error generating content:', error);
+    if (generation === renderGeneration && !isWallpaperPaused) {
+      rotationTimeout = setTimeout(() => {
+        rotationTimeout = null;
+        generateText();
+      }, 5000);
+    }
   }
 }
 
@@ -252,20 +424,51 @@ async function triggerRandomize() {
   }
 }
 
-function updateClock() {
-  setInterval(() => {
-    const formattedTime = getFormattedTime();
-    document.getElementById('clock').innerText = formattedTime;
-  }, 100);
+function updateClockOnce() {
+  const clockEl = document.getElementById('clock');
+  if (!clockEl) return;
+  const formattedTime = getFormattedTime();
+  if (formattedTime !== lastClockText) {
+    clockEl.innerText = formattedTime;
+    lastClockText = formattedTime;
+  }
+}
+
+function startClockLoop() {
+  stopClockLoop();
+  updateClockOnce();
+  clockInterval = setInterval(updateClockOnce, 1000);
+}
+
+function stopClockLoop() {
+  if (clockInterval) {
+    clearInterval(clockInterval);
+    clockInterval = null;
+  }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  generateText();
-  updateClock();
+  startClockLoop();
+
+  // Defer slightly so Wallpaper Engine's initial applyUserProperties arrives before first fetch
+  initialStartTimer = setTimeout(() => {
+    initialStartTimer = null;
+    if (!hasStartedInitialRender) {
+      hasStartedInitialRender = true;
+      generateText();
+    }
+  }, 100);
 
   const randomizeBtn = document.getElementById('randomize-btn');
   if (randomizeBtn) {
-    randomizeBtn.addEventListener('click', triggerRandomize);
+    if (
+      typeof window.wallpaperGetUtilities === 'function' &&
+      window.wallpaperGetUtilities().isScreensaver()
+    ) {
+      randomizeBtn.style.display = 'none';
+    } else {
+      randomizeBtn.addEventListener('click', triggerRandomize);
+    }
   }
 });
 
@@ -297,15 +500,19 @@ function applyStyleConfiguration() {
   });
 }
 
-let isInitialLoad = true;
+function parseColorRgb(value) {
+  return value.split(' ').map((c) => Math.ceil(Number(c) * 255));
+}
 
 window.wallpaperPropertyListener = {
   applyUserProperties(properties) {
+    const audioUpdate = {};
+
     if (properties.schemecolor) {
-      const customColor = properties.schemecolor.value
-        .split(' ')
-        .map((c) => Math.ceil(c * 255));
-      document.body.style.color = `rgb(${customColor})`;
+      const customColor = parseColorRgb(properties.schemecolor.value);
+      const rgbString = `rgb(${customColor[0]}, ${customColor[1]}, ${customColor[2]})`;
+      document.body.style.color = rgbString;
+      audioUpdate.schemeColor = rgbString;
     }
 
     if (properties.clockfont) {
@@ -331,22 +538,26 @@ window.wallpaperPropertyListener = {
 
     if (properties.wallpapersource) {
       const newSource = properties.wallpapersource.value;
-      if (!isInitialLoad && currentWallpaperSource !== newSource) {
-        currentWallpaperSource = newSource;
+      const sourceChanged = currentWallpaperSource !== newSource;
+      currentWallpaperSource = newSource;
+      if (!isInitialLoad && sourceChanged) {
         triggerRandomize();
-      } else {
-        currentWallpaperSource = newSource;
       }
     }
 
     if (properties.rotationtime) {
-      const newMinutes = parseInt(properties.rotationtime.value);
-      const newRotationTime = newMinutes * 60 * 1000;
-      if (!isInitialLoad && imageRotationTime !== newRotationTime) {
-        imageRotationTime = newRotationTime;
-        triggerRandomize();
-      } else {
-        imageRotationTime = newRotationTime;
+      const newMinutes = parseInt(properties.rotationtime.value, 10);
+      if (!isNaN(newMinutes) && newMinutes > 0) {
+        const newRotationTime = newMinutes * 60 * 1000;
+        if (!isInitialLoad && imageRotationTime !== newRotationTime) {
+          imageRotationTime = newRotationTime;
+          triggerRandomize();
+        } else {
+          imageRotationTime = newRotationTime;
+          if (nextChangeTime > 0) {
+            scheduleNextRotation(imageRotationTime);
+          }
+        }
       }
     }
 
@@ -355,13 +566,18 @@ window.wallpaperPropertyListener = {
 
       const el = document.getElementById('countdown');
       if (el) el.style.display = 'none';
+      lastCountdownText = '';
 
       if (bottomLeftMode === 'countdown') {
         stopWeatherLoop();
-        updateCountdownDisplay();
+        if (!isWallpaperPaused && nextChangeTime > Date.now()) {
+          startCountdown(nextChangeTime - Date.now());
+        }
       } else if (bottomLeftMode === 'weather') {
+        stopCountdown();
         startWeatherLoop();
       } else {
+        stopCountdown();
         stopWeatherLoop();
       }
     }
@@ -384,13 +600,107 @@ window.wallpaperPropertyListener = {
     }
 
     if (properties.panelcolor) {
-      const rgb = properties.panelcolor.value.split(' ').map((c) => Math.ceil(c * 255));
+      const rgb = parseColorRgb(properties.panelcolor.value);
       currentPanelColor = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, 0.6)`;
       applyStyleConfiguration();
     }
 
-    isInitialLoad = false;
+    if (properties.audiomode) {
+      audioUpdate.mode = properties.audiomode.value;
+    }
+
+    if (properties.audiocolormode) {
+      audioUpdate.colorMode = properties.audiocolormode.value;
+    }
+
+    if (properties.audiocolor) {
+      const rgb = parseColorRgb(properties.audiocolor.value);
+      audioUpdate.customColor = `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
+    }
+
+    if (properties.audiosensitivity) {
+      audioUpdate.sensitivity = Number(properties.audiosensitivity.value);
+    }
+
+    if (properties.audioopacity) {
+      audioUpdate.opacity = Number(properties.audioopacity.value) / 100;
+    }
+
+    if (properties.audioheight) {
+      audioUpdate.heightPct = Number(properties.audioheight.value);
+    }
+
+    if (properties.audiobottomoffsetmode) {
+      audioUpdate.bottomOffsetMode = properties.audiobottomoffsetmode.value;
+    }
+
+    if (properties.audiobottomoffset) {
+      audioUpdate.bottomOffsetPx = Number(properties.audiobottomoffset.value);
+    }
+
+    if (window.AudioVisualizer && Object.keys(audioUpdate).length > 0) {
+      window.AudioVisualizer.updateConfig(audioUpdate);
+    }
+
+    if (isInitialLoad) {
+      isInitialLoad = false;
+      if (initialStartTimer) {
+        clearTimeout(initialStartTimer);
+        initialStartTimer = null;
+      }
+      if (!hasStartedInitialRender || startedWithSource !== currentWallpaperSource) {
+        hasStartedInitialRender = true;
+        generateText();
+      }
+    }
   },
+
+  applyGeneralProperties(properties) {
+    if (properties.fps && window.AudioVisualizer) {
+      window.AudioVisualizer.updateConfig({ fps: Number(properties.fps) });
+    }
+  },
+
+  setPaused(isPaused) {
+    isWallpaperPaused = Boolean(isPaused);
+    if (window.AudioVisualizer) {
+      window.AudioVisualizer.setPaused(isWallpaperPaused);
+    }
+    if (isWallpaperPaused) {
+      if (typedInstance) {
+        try {
+          typedInstance.freeze();
+        } catch (err) {
+          // Ignore if already destroyed
+        }
+      }
+      stopClockLoop();
+      stopCountdown();
+      stopWeatherLoop();
+      if (rotationTimeout) {
+        pausedRemainingMs = Math.max(0, nextChangeTime - Date.now());
+        clearRotationTimer();
+      }
+    } else {
+      if (typedInstance) {
+        try {
+          typedInstance.unfreeze();
+        } catch (err) {
+          // Ignore if already destroyed
+        }
+      }
+      startClockLoop();
+      if (bottomLeftMode === 'weather') {
+        startWeatherLoop();
+      }
+      if (pausedRemainingMs !== null) {
+        if (pausedRemainingMs <= 0) {
+          pausedRemainingMs = null;
+          generateText();
+        } else {
+          scheduleNextRotation(pausedRemainingMs);
+        }
+      }
+    }
+  }
 };
-
-

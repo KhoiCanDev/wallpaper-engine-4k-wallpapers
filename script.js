@@ -354,6 +354,9 @@ async function generateText() {
     if (typingEl) typingEl.innerHTML = '';
 
     // Fetch quote and wallpaper in parallel so slow/failing quotes never block the wallpaper
+    if (window.AudioVisualizer && typeof window.AudioVisualizer.randomizeColor === 'function') {
+      window.AudioVisualizer.randomizeColor();
+    }
     const wallpaperPromise = updateWallpaper(generation);
     const quotePromise = fetchRandomQuote();
 
@@ -636,6 +639,10 @@ window.wallpaperPropertyListener = {
 
     if (properties.audiobottomoffset) {
       audioUpdate.bottomOffsetPx = Number(properties.audiobottomoffset.value);
+    }
+
+    if (properties.audioglow) {
+      audioUpdate.glow = Boolean(properties.audioglow.value);
     }
 
     if (window.AudioVisualizer && Object.keys(audioUpdate).length > 0) {

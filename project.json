@@ -1,6 +1,6 @@
 {
 	"contentrating": "Everyone",
-	"description": "4K Daily Wallpapers (Bing & Windows Spotlight) with typewriter quotes, digital clock, live weather or countdown timer, and an audio-reactive visualizer.\r\n\r\nFeatures:\r\n• Dual 4K Sources: Bing Daily & Windows Spotlight with smooth preloaded transitions and offline fallback\r\n• Curated Quotes: 420+ bundled Goodreads quotes with typewriter effect and dedicated-line author attribution\r\n• Audio Visualizer: Centered Orb, Bottom Bars, Mirrored Wave, and Bass Glow with Scheme/Custom color, sensitivity, opacity, size, FPS throttling, and Auto/Manual taskbar offset\r\n• Bottom-Left Display: Live Weather (day/night icons, Lat/Lon or auto-IP location) or rotation Countdown Timer\r\n• Custom Typography & Styling: 10 bundled monospace fonts, glass panel or minimalist text shadow, and custom colors\r\n• Rotation & Controls: 10/20/30 minute intervals plus instant randomize button",
+	"description": "4K daily wallpapers from Bing & Windows Spotlight with typewriter quotes, digital clock, weather or countdown timer, and an audio visualizer.\r\n\r\nFeatures:\r\n• 4K Wallpapers: Bing Daily & Windows Spotlight with smooth transitions\r\n• Random Quotes: 400+ curated quotes with typewriter animation\r\n• 11 Audio Visualizer Styles: Centered Orb, Radial Bars, Beat Ripples, Bottom Bars, Segmented LED Bars, Symmetric Bars, Mirrored Wave, Spectrum Line, Bass Glow, Edge Vignette & Audio Bokeh Particles\r\n• Clock & Widget: Digital clock plus live weather or rotation countdown timer\r\n• Custom Styling: 10 monospace fonts, glass panel or text-shadow look, custom colors, taskbar spacing & 10/20/30 min rotation",
 	"file": "index.html",
 	"general": {
 		"properties": {
@@ -288,16 +288,44 @@
 						"value": "orb"
 					},
 					{
+						"label": "Radial Bars",
+						"value": "radial"
+					},
+					{
+						"label": "Beat Ripples",
+						"value": "rings"
+					},
+					{
 						"label": "Bottom Bars",
 						"value": "bars"
+					},
+					{
+						"label": "Segmented LED Bars",
+						"value": "segments"
+					},
+					{
+						"label": "Symmetric Bars",
+						"value": "mirrorbars"
 					},
 					{
 						"label": "Mirrored Wave",
 						"value": "wave"
 					},
 					{
+						"label": "Spectrum Line",
+						"value": "line"
+					},
+					{
 						"label": "Bass Glow",
 						"value": "glow"
+					},
+					{
+						"label": "Ambient Edge Vignette",
+						"value": "vignette"
+					},
+					{
+						"label": "Audio Bokeh Particles",
+						"value": "particles"
 					}
 				]
 			},
@@ -315,6 +343,10 @@
 					{
 						"label": "Custom Color",
 						"value": "custom"
+					},
+					{
+						"label": "Random Color",
+						"value": "random"
 					}
 				]
 			},
@@ -348,7 +380,7 @@
 				"value": 60
 			},
 			"audioheight": {
-				"condition": "audiomode.value == 'bars' || audiomode.value == 'wave' || audiomode.value == 'orb'",
+				"condition": "audiomode.value != 'off' && audiomode.value != 'glow' && audiomode.value != 'vignette'",
 				"fraction": false,
 				"max": 40,
 				"min": 5,
@@ -358,7 +390,7 @@
 				"value": 15
 			},
 			"audiobottomoffsetmode": {
-				"condition": "audiomode.value == 'bars' || audiomode.value == 'wave'",
+				"condition": "audiomode.value == 'bars' || audiomode.value == 'wave' || audiomode.value == 'line' || audiomode.value == 'segments' || audiomode.value == 'mirrorbars'",
 				"order": 470,
 				"text": "Taskbar Offset Mode",
 				"type": "combo",
@@ -375,7 +407,7 @@
 				]
 			},
 			"audiobottomoffset": {
-				"condition": "(audiomode.value == 'bars' || audiomode.value == 'wave') && audiobottomoffsetmode.value == 'manual'",
+				"condition": "(audiomode.value == 'bars' || audiomode.value == 'wave' || audiomode.value == 'line' || audiomode.value == 'segments' || audiomode.value == 'mirrorbars') && audiobottomoffsetmode.value == 'manual'",
 				"fraction": false,
 				"max": 250,
 				"min": 0,
@@ -383,6 +415,13 @@
 				"text": "Manual Bottom Offset (px)",
 				"type": "slider",
 				"value": 48
+			},
+			"audioglow": {
+				"condition": "audiomode.value != 'off'",
+				"order": 490,
+				"text": "Glow & Contrast Enhance",
+				"type": "bool",
+				"value": true
 			},
 			"audiogroupend": {
 				"order": 499,

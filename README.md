@@ -11,7 +11,7 @@ This repository features an automated build pipeline that bundles and minifies a
 ## 🚀 Features
 
 * **Dual Wallpaper Sources**: Switch between **Bing Daily** (`bing.biturl.top` / Peapix) and **Windows Spotlight (4K)** (`peapix.com/spotlight/feed`) directly inside the settings.
-* **Audio Visualizer**: Choose from **Centered Orb**, **Bottom Bars**, **Mirrored Wave**, **Bass Glow**, or **Off** with **Match Text / Scheme Color** or custom color, sensitivity, opacity, height/size, FPS-limit throttling, and **Auto / Manual taskbar offset** for Bottom Bars and Mirrored Wave.
+* **Audio Visualizer**: Choose from 11 styles (**Centered Orb**, **Radial Bars**, **Beat Ripples**, **Bottom Bars**, **Segmented LED Bars**, **Symmetric Bars**, **Mirrored Wave**, **Spectrum Line**, **Bass Glow**, **Ambient Edge Vignette**, **Audio Bokeh Particles**, or **Off**) with **Match Text / Scheme Color**, **Custom Color**, or **Random Color**, sensitivity, opacity, height/size, FPS-limit throttling, and **Auto / Manual taskbar offset** for bottom-anchored styles.
 * **Dominant Color Transitions & Preloading**: Wallpapers preload 100% in the background, fading smoothly from the image's dominant color to prevent layout stuttering or scan-line loads, with offline cache and fallback support.
 * **Interactive Randomizer**: Click the dice icon (`🎲`) on the bottom right to instantly swap wallpapers and fetch a new quote with active spinning animations (automatically hidden in screensaver mode).
 * **Curated Quotes Catalog**: Enriches short quotes (<= 50 words) from Goodreads into `catalogs/quotes-catalog.json` via `npm run enrich` and bundles them offline (currently 424 quotes, shuffled without repeats, with DummyJSON/`localStorage` fallback), displaying the author on a dedicated line.
@@ -74,7 +74,8 @@ This compiles the codebase and outputs the final assets into the `dist/` directo
 │   ├── goodreads-scraper.js   # Goodreads quotes scraper & deduplicator
 │   └── utils.js               # Node.js fetch timeout helper
 ├── services/
-│   ├── audio-visualizer.js    # FPS-limited canvas audio visualizer
+│   ├── audio/                 # Modular visualizer theme, gradients, and style renderers
+│   ├── audio-visualizer.js    # FPS-limited canvas audio visualizer orchestrator
 │   ├── clock-service.js       # Formats system time
 │   ├── quote-service.js       # Quotes catalog shuffle & fallback
 │   └── wallpaper-service.js   # Bing and Windows Spotlight API integrations

@@ -7,17 +7,18 @@ Instructions for AI coding assistants working on this repository. Distilled from
 ## 1. Project Structure & Build Workflow
 
 - **Source files (edit these)**:
-  - `index.html`, `style.css`, `script.js`, `project.json`, `preview.jpg`
+  - `index.html`, `style.css`, `script.ts`, `project.json`, `preview.jpg`
+  - `tsconfig.json`, `tsconfig.scrapers.json`, `types/wallpaper-engine.d.ts` — strict TypeScript configs and Wallpaper Engine global ambient declarations
   - `fonts/*.woff2` — locally bundled Latin fonts (no external Google Fonts `@import` or CDNs)
-  - `scrapers/` — standalone Node.js scrapers (`enrich.js`, `goodreads-scraper.js`, `utils.js`), run on demand via `npm run enrich` to grow `catalogs/quotes-catalog.json`, and never included in `dist/`
+  - `scrapers/` — TypeScript Node.js scrapers (`enrich.ts`, `goodreads-scraper.ts`, `goodreads-parser.ts`, `utils.ts`, `types.ts`), compiled and run on demand via `npm run enrich` (`scripts/run-enrich.js` via `esbuild`) to grow `catalogs/quotes-catalog.json`, and never included in `dist/`
   - `catalogs/quotes-catalog.json` — persistent growing Goodreads quotes JSON catalog (<= 50 words, with `likes` and `tags`; `npm run enrich` merges new scraped pages into it and `build.js` injects `{ quote, author }` directly into `dist/bundle.js`)
-  - `services/wallpaper-service.js` — live Bing (`bing.biturl.top` + `peapix.com/bing/feed`) and Windows Spotlight (`peapix.com/spotlight/feed`) fetching, `fetchJsonWithTimeout`, and offline fallback
-  - `services/quote-service.js` — Goodreads catalog shuffle + `dummyjson.com` / `localStorage` fallback
-  - `services/clock-service.js` — system clock formatter
-  - `services/audio-visualizer.js` — FPS-limited `<canvas>` visualizer (`orb`, `bars`, `wave`, `glow`, `off`)
-  - **Build & Catalog Enrichment**:
+  - `services/` — modular TypeScript runtime services (`property-handler.ts`, `wallpaper-service.ts`, `wallpaper-rotation.ts`, `quote-service.ts`, `quote-renderer.ts`, `clock-service.ts`, `weather-service.ts`, `style-config.ts`, `drag-service.ts`, `drag/position-store.ts`), plus:
+    - `services/lyrics-service.ts` & `services/lyrics/*.ts` — Wallpaper Engine media integration, lyrics API/cache, LRC/YAML parsing, and synced rendering
+    - `services/audio-visualizer.ts`, `services/audio/*.ts`, & `services/audio/dancer/*.ts` — FPS-limited `<canvas>` visualizer (`orb`, `bars`, `wave`, `glow`, `radial`, `particles`, `dancer`, `off`)
+  - **Typecheck, Build & Catalog Enrichment**:
+    - Run `npm run typecheck` (`tsc -p tsconfig.json && tsc -p tsconfig.scrapers.json`) to verify strict TypeScript compilation before or alongside builds.
     - Run `npm run enrich` whenever you want to scrape new entries into `catalogs/quotes-catalog.json`.
-    - Run `npm run build` (`node build.js`) after any change. It reads `catalogs/quotes-catalog.json` offline from disk, injects `{ quote, author }` into `dist/bundle.js`, minifies JS (`dist/bundle.js`), CSS (`dist/style.css`), `dist/project.json`, and `dist/index.html`, and copies `fonts/*.woff2` and `preview.jpg`.
+    - Run `npm run build` (`node build.js`) after any change. It reads `catalogs/quotes-catalog.json` offline from disk, bundles and minifies `script.ts` via `esbuild` into `dist/bundle.js` with `{ quote, author }` injected, minifies CSS (`dist/style.css`), `dist/project.json`, and `dist/index.html`, and copies `fonts/*.woff2` and `preview.jpg`.
   - **Never edit `dist/` directly.** Always import/copy `dist/` (never root with `node_modules/` or `.git/`) into Wallpaper Engine's project folder (`wallpaper_engine\projects\myprojects\...`, via **Edit > Open in Explorer**).
 
 ---

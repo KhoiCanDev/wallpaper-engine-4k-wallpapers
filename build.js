@@ -2,23 +2,6 @@ const fs = require('fs');
 const path = require('path');
 const esbuild = require('esbuild');
 
-// Define runtime JS files to bundle into dist/bundle.js (never includes scrapers/)
-const jsFiles = [
-  path.join(__dirname, 'node_modules/typeit/dist/index.umd.js'),
-  path.join(__dirname, 'services/wallpaper-service.js'),
-  path.join(__dirname, 'services/quote-service.js'),
-  path.join(__dirname, 'services/lyrics-service.js'),
-  path.join(__dirname, 'services/clock-service.js'),
-  path.join(__dirname, 'services/drag-service.js'),
-  path.join(__dirname, 'services/audio/visualizer-theme.js'),
-  path.join(__dirname, 'services/audio/modes-bottom.js'),
-  path.join(__dirname, 'services/audio/modes-radial.js'),
-  path.join(__dirname, 'services/audio/modes-ambient.js'),
-  path.join(__dirname, 'services/audio/modes-dancer.js'),
-  path.join(__dirname, 'services/audio-visualizer.js'),
-  path.join(__dirname, 'script.js')
-];
-
 const distDir = path.join(__dirname, 'dist');
 const fontsSrcDir = path.join(__dirname, 'fonts');
 const fontsDistDir = path.join(distDir, 'fonts');
@@ -52,39 +35,33 @@ async function build() {
   }
   fs.mkdirSync(distDir);
 
-  // 2. Concatenate runtime JS files inside a scope wrapper so esbuild can mangle internal symbols
-  console.log('Bundling JavaScript files...');
-  let innerJs = `const GOODREADS_QUOTES_POOL = ${JSON.stringify(quotesPool)};\n;\n`;
-
-  for (const filePath of jsFiles) {
-    if (!fs.existsSync(filePath)) {
-      throw new Error(`File not found: ${filePath}`);
-    }
-    innerJs += fs.readFileSync(filePath, 'utf8') + '\n;\n';
-  }
-  const concatenatedJs = `(function () {\n${innerJs}\n}).call(window);\n`;
-
-  // 3. Minify JS
-  console.log('Minifying JavaScript...');
-  const jsResult = await esbuild.transform(concatenatedJs, {
+  // 2. Bundle and minify TypeScript entry via esbuild
+  console.log('Bundling TypeScript files...');
+  await esbuild.build({
+    entryPoints: [path.join(__dirname, 'script.ts')],
+    bundle: true,
+    format: 'iife',
+    target: 'es2020',
     minify: true,
     legalComments: 'none',
-    loader: 'js',
+    outfile: path.join(distDir, 'bundle.js'),
+    banner: {
+      js: `const GOODREADS_QUOTES_POOL = ${JSON.stringify(quotesPool)};`
+    }
   });
-  fs.writeFileSync(path.join(distDir, 'bundle.js'), jsResult.code);
 
-  // 4. Minify CSS
+  // 3. Minify CSS
   console.log('Minifying CSS...');
   const cssPath = path.join(__dirname, 'style.css');
   const cssContent = fs.readFileSync(cssPath, 'utf8');
   const cssResult = await esbuild.transform(cssContent, {
     minify: true,
     legalComments: 'none',
-    loader: 'css',
+    loader: 'css'
   });
   fs.writeFileSync(path.join(distDir, 'style.css'), cssResult.code);
 
-  // 5. Copy local fonts
+  // 4. Copy local fonts
   if (fs.existsSync(fontsSrcDir)) {
     console.log('Copying local fonts...');
     fs.mkdirSync(fontsDistDir, { recursive: true });
@@ -95,7 +72,7 @@ async function build() {
     }
   }
 
-  // 6. Minify project.json and copy preview.jpg
+  // 5. Minify project.json and copy preview.jpg
   console.log('Copying and minifying metadata and assets...');
   const projectJsonRaw = fs.readFileSync(path.join(__dirname, 'project.json'), 'utf8');
   const projectJsonMinified = JSON.stringify(JSON.parse(projectJsonRaw));
@@ -107,14 +84,17 @@ async function build() {
     );
   }
 
-  // 7. Generate and minify dist/index.html
+  // 6. Generate and minify dist/index.html
   console.log('Generating minified index.html...');
   let htmlContent = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 
-  const scriptRegex = /<script\s+src="typeit\.js"><\/script>[\s\S]*?<script\s+src="script\.js"><\/script>/i;
+  const bundleScriptRegex = /<script\s+src="bundle\.js"><\/script>/i;
+  const legacyScriptRegex = /<script\s+src="typeit\.js"><\/script>[\s\S]*?<script\s+src="script\.js"><\/script>/i;
 
-  if (scriptRegex.test(htmlContent)) {
-    htmlContent = htmlContent.replace(scriptRegex, '<script src="bundle.js"></script>');
+  if (bundleScriptRegex.test(htmlContent)) {
+    // Already references bundle.js directly
+  } else if (legacyScriptRegex.test(htmlContent)) {
+    htmlContent = htmlContent.replace(legacyScriptRegex, '<script src="bundle.js"></script>');
   } else {
     console.warn('Could not find standard script tags sequence, attempting fallback replacement...');
     const genericScriptRegex = /<script\s+src="[^"]+\.js"><\/script>\s*/gi;

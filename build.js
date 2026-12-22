@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 const esbuild = require('esbuild');
 
 const distDir = path.join(__dirname, 'dist');
@@ -27,7 +28,13 @@ async function build() {
       ? { quote: item.quote, author: item.author }
       : null
   );
-  console.log(`Loaded quotes catalog: ${quotesPool.length} quotes.`);
+  const quotesPoolGz =
+    quotesPool.length > 0
+      ? zlib.gzipSync(Buffer.from(JSON.stringify(quotesPool), 'utf8'), { level: 9 }).toString('base64')
+      : '';
+  console.log(
+    `Loaded quotes catalog: ${quotesPool.length} quotes (${quotesPoolGz.length} base64 gzip bytes).`
+  );
 
   // 1. Recreate dist directory
   if (fs.existsSync(distDir)) {
@@ -46,7 +53,7 @@ async function build() {
     legalComments: 'none',
     outfile: path.join(distDir, 'bundle.js'),
     banner: {
-      js: `const GOODREADS_QUOTES_POOL = ${JSON.stringify(quotesPool)};`
+      js: `const GOODREADS_QUOTES_POOL_GZ = ${JSON.stringify(quotesPoolGz)};`
     }
   });
 

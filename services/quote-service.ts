@@ -9,6 +9,8 @@ interface DummyJsonQuoteResponse {
 }
 
 const quoteDeckState: DeckState<QuoteEntry> = { deck: [], lastKey: '' };
+let cachedCatalogPool: ReadonlyArray<QuoteEntry> | null = null;
+let catalogPoolPromise: Promise<ReadonlyArray<QuoteEntry>> | null = null;
 
 function isQuoteEntry(value: unknown): value is QuoteEntry {
   if (!value || typeof value !== 'object') return false;
@@ -16,11 +18,47 @@ function isQuoteEntry(value: unknown): value is QuoteEntry {
   return typeof record.quote === 'string' && typeof record.author === 'string';
 }
 
-function getQuoteFromCatalog(): QuoteEntry | null {
-  const pool: ReadonlyArray<QuoteEntry> =
-    typeof GOODREADS_QUOTES_POOL !== 'undefined' && Array.isArray(GOODREADS_QUOTES_POOL)
-      ? GOODREADS_QUOTES_POOL
-      : [];
+async function decodeGzipBase64Catalog(base64Gz: string): Promise<ReadonlyArray<QuoteEntry>> {
+  if (typeof DecompressionStream !== 'function' || typeof atob !== 'function') {
+    return [];
+  }
+  try {
+    const binary = atob(base64Gz);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    const stream = new Blob([bytes])
+      .stream()
+      .pipeThrough(new DecompressionStream('gzip') as unknown as TransformStream<Uint8Array, Uint8Array>);
+    const parsed: unknown = await new Response(stream).json();
+    return Array.isArray(parsed) ? parsed.filter(isQuoteEntry) : [];
+  } catch (err) {
+    console.warn('Failed to decompress quotes catalog:', err);
+    return [];
+  }
+}
+
+async function loadCatalogPool(): Promise<ReadonlyArray<QuoteEntry>> {
+  if (cachedCatalogPool !== null) {
+    return cachedCatalogPool;
+  }
+  if (typeof GOODREADS_QUOTES_POOL_GZ !== 'string' || GOODREADS_QUOTES_POOL_GZ.length === 0) {
+    cachedCatalogPool = [];
+    return cachedCatalogPool;
+  }
+  if (!catalogPoolPromise) {
+    catalogPoolPromise = decodeGzipBase64Catalog(GOODREADS_QUOTES_POOL_GZ).then((pool) => {
+      cachedCatalogPool = pool;
+      catalogPoolPromise = null;
+      return pool;
+    });
+  }
+  return catalogPoolPromise;
+}
+
+async function getQuoteFromCatalog(): Promise<QuoteEntry | null> {
+  const pool = await loadCatalogPool();
   const pick = drawFromShuffledDeck(pool, quoteDeckState, 'quote');
   return pick ? { quote: pick.quote, author: pick.author } : null;
 }
@@ -58,7 +96,7 @@ function getFallbackQuote(): QuoteEntry {
 }
 
 export async function fetchRandomQuote(): Promise<QuoteEntry> {
-  const fromCatalog = getQuoteFromCatalog();
+  const fromCatalog = await getQuoteFromCatalog();
   if (fromCatalog) {
     return fromCatalog;
   }

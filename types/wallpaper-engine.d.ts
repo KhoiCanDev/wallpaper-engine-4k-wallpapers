@@ -3,7 +3,7 @@ interface QuoteEntry {
   author: string;
 }
 
-declare const GOODREADS_QUOTES_POOL: ReadonlyArray<QuoteEntry>;
+declare const GOODREADS_QUOTES_POOL_GZ: string;
 
 interface WallpaperPropertyValue<T> {
   value: T;

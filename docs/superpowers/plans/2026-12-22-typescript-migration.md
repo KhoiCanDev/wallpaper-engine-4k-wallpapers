@@ -48,7 +48,7 @@ Update `package.json`:
   "devDependencies": {
     "@types/node": "^22.15.0",
     "esbuild": "^0.28.1",
-    "typescript": "^5.8.3"
+    "typescript": "^7.1.2"
   },
   "dependencies": {
     "typeit": "^8.8.7"
@@ -142,7 +142,7 @@ run().catch((err) => {
 
 - [ ] **Step 5: Verify `npx tsc --version` and empty-source check**
 
-Run: `npx tsc --version` -> prints TypeScript 5.x version.
+Run: `npx tsc --version` -> prints TypeScript 7.1.x version.
 
 ---
 

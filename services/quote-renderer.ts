@@ -15,6 +15,7 @@ interface TypeItInternal {
 let renderGeneration = 0;
 let quoteGeneration = 0;
 let typedInstance: TypeIt | null = null;
+let activeTypingResolve: (() => void) | null = null;
 let mainContentMode = 'quotes';
 let isRandomizing = false;
 let isInitialLoad = true;
@@ -66,6 +67,11 @@ export function cleanupTypedInstance(): void {
   document.head.querySelectorAll('style').forEach((styleEl) => {
     if (styleEl.textContent?.includes('[data-typeit-id]')) styleEl.remove();
   });
+  if (activeTypingResolve) {
+    const resolve = activeTypingResolve;
+    activeTypingResolve = null;
+    resolve();
+  }
 }
 
 export async function renderQuoteContent(): Promise<void> {
@@ -84,6 +90,7 @@ export async function renderQuoteContent(): Promise<void> {
   const safeAuthor = escapeHtml(quoteObj.author);
 
   await new Promise<void>((resolve) => {
+    activeTypingResolve = resolve;
     const targetSpan = document.createElement('span');
     typingEl.replaceChildren(targetSpan);
     typedInstance = new TypeIt(targetSpan, { speed: 40 });
@@ -100,6 +107,7 @@ export async function renderQuoteContent(): Promise<void> {
           }
           cursor.remove();
         }
+        if (activeTypingResolve === resolve) activeTypingResolve = null;
         resolve();
       })
       .go();

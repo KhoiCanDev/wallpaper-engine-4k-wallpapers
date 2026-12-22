@@ -98,12 +98,25 @@ export function updateRandomColorTransition(rt: AudioVisualizerRuntime): boolean
   return false;
 }
 
+let cachedRawColorStr: string | null = null;
+const cachedParsedRgb: [number, number, number] = [255, 255, 255];
+
 export function parseColorComponents(raw: string): [number, number, number] {
+  if (raw === cachedRawColorStr) {
+    return cachedParsedRgb;
+  }
+  cachedRawColorStr = raw;
   const match = raw.match(/\d+/g);
   if (match && match.length >= 3) {
-    return [Number(match[0]), Number(match[1]), Number(match[2])];
+    cachedParsedRgb[0] = Number(match[0]);
+    cachedParsedRgb[1] = Number(match[1]);
+    cachedParsedRgb[2] = Number(match[2]);
+  } else {
+    cachedParsedRgb[0] = 255;
+    cachedParsedRgb[1] = 255;
+    cachedParsedRgb[2] = 255;
   }
-  return [255, 255, 255];
+  return cachedParsedRgb;
 }
 
 export function getActiveColorComponents(rt: AudioVisualizerRuntime): [number, number, number] {

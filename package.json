@@ -2,16 +2,18 @@
   "name": "wallpaper-engine-4k-wallpapers",
   "version": "1.0.0",
   "description": "4K Bing & Windows Spotlight wallpaper with curated quotes, clock, weather/countdown, and audio visualizer for Wallpaper Engine",
-  "main": "script.js",
+  "main": "script.ts",
   "scripts": {
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.scrapers.json",
     "build": "node build.js",
-    "enrich": "node scrapers/enrich.js"
+    "enrich": "node scripts/run-enrich.js"
   },
   "devDependencies": {
-    "esbuild": "^0.28.1"
+    "@types/node": "^22.15.0",
+    "esbuild": "^0.28.1",
+    "typescript": "^7.1.2"
   },
   "dependencies": {
-    "jquery": "^4.0.0",
     "typeit": "^8.8.7"
   }
 }

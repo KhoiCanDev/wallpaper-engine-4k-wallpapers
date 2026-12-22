@@ -7,11 +7,14 @@ const jsFiles = [
   path.join(__dirname, 'node_modules/typeit/dist/index.umd.js'),
   path.join(__dirname, 'services/wallpaper-service.js'),
   path.join(__dirname, 'services/quote-service.js'),
+  path.join(__dirname, 'services/lyrics-service.js'),
   path.join(__dirname, 'services/clock-service.js'),
+  path.join(__dirname, 'services/drag-service.js'),
   path.join(__dirname, 'services/audio/visualizer-theme.js'),
   path.join(__dirname, 'services/audio/modes-bottom.js'),
   path.join(__dirname, 'services/audio/modes-radial.js'),
   path.join(__dirname, 'services/audio/modes-ambient.js'),
+  path.join(__dirname, 'services/audio/modes-dancer.js'),
   path.join(__dirname, 'services/audio-visualizer.js'),
   path.join(__dirname, 'script.js')
 ];

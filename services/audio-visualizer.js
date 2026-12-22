@@ -46,7 +46,12 @@
     maxHeight: 0,
     bottomOffset: 0,
     elapsed: 0,
-    receiving: false
+    receiving: false,
+    trackPlaying: false,
+    trackHasTimeline: false,
+    trackPosSec: 0,
+    trackDurSec: 0,
+    trackKey: ''
   };
 
   function resizeCanvas() {
@@ -158,6 +163,15 @@
     rt.bassLevel = bassSum / 8;
     rt.maxHeight = maxHeight;
     rt.bottomOffset = bottomOffset;
+
+    if (typeof getMediaTimelineSnapshot === 'function') {
+      const snap = getMediaTimelineSnapshot();
+      rt.trackPlaying = snap.playing;
+      rt.trackHasTimeline = snap.hasTimeline;
+      rt.trackPosSec = snap.positionSec;
+      rt.trackDurSec = snap.durationSec;
+      rt.trackKey = snap.trackKey;
+    }
 
     const modeImpl = AV.modes && AV.modes[state.mode];
     if (modeImpl && modeImpl.update && modeImpl.update(rt)) {

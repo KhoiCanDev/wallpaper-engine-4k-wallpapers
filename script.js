@@ -3,18 +3,21 @@ let typedInstance = null;
 let isRandomizing = false;
 let isWallpaperPaused = false;
 let renderGeneration = 0;
+let quoteGeneration = 0;
 
 let rotationTimeout = null;
 let countdownInterval = null;
 let clockInterval = null;
 let weatherFetchInterval = null;
 
+let mainContentMode = 'quotes';
 let bottomLeftMode = 'off';
 let weatherLocation = '';
 let nextChangeTime = 0;
 let pausedRemainingMs = null;
 let lastClockText = '';
 let lastCountdownText = '';
+let lastResetPositionsValue = false;
 let isInitialLoad = true;
 let hasStartedInitialRender = false;
 let initialStartTimer = null;
@@ -216,6 +219,7 @@ async function fetchWeather() {
       if (bottomLeftMode === 'weather') {
         el.innerText = weatherText;
         el.style.display = 'block';
+        if (typeof clampElementPosition === 'function') clampElementPosition('countdown');
       }
       return;
     }
@@ -228,6 +232,7 @@ async function fetchWeather() {
   if (cachedWeather && bottomLeftMode === 'weather') {
     el.innerText = cachedWeather;
     el.style.display = 'block';
+    if (typeof clampElementPosition === 'function') clampElementPosition('countdown');
   }
 }
 
@@ -272,6 +277,7 @@ function updateCountdownDisplay() {
   if (formatted !== lastCountdownText) {
     el.innerText = formatted;
     lastCountdownText = formatted;
+    if (typeof clampElementPosition === 'function') clampElementPosition('countdown');
   }
 }
 
@@ -319,6 +325,20 @@ function scheduleNextRotation(durationMs) {
   }, durationMs);
 }
 
+function unfreezeTypedInstance() {
+  if (!typedInstance) return;
+  try {
+    typedInstance.unfreeze();
+    // TypeIt only replaces its no-op unfreeze() when a step pauses on statuses.frozen;
+    // clearing frozen here prevents a permanent stall if unpaused mid-timer.
+    if (typedInstance.statuses) {
+      typedInstance.statuses.frozen = false;
+    }
+  } catch (err) {
+    // Ignore if already destroyed
+  }
+}
+
 function cleanupTypedInstance() {
   if (typedInstance) {
     try {
@@ -336,6 +356,57 @@ function cleanupTypedInstance() {
   });
 }
 
+async function renderQuoteContent() {
+  const myQuoteGen = ++quoteGeneration;
+  cleanupTypedInstance();
+
+  const typingEl = document.getElementById('typing');
+  if (!typingEl || mainContentMode !== 'quotes') return;
+  typingEl.style.display = '';
+  typingEl.innerHTML = '';
+
+  const quoteObj = await fetchRandomQuote();
+  if (myQuoteGen !== quoteGeneration || mainContentMode !== 'quotes') return;
+
+  const safeQuote = escapeHtml(quoteObj.quote);
+  const safeAuthor = escapeHtml(quoteObj.author);
+
+  await new Promise((resolve) => {
+    const targetSpan = document.createElement('span');
+    typingEl.replaceChildren(targetSpan);
+    typedInstance = new TypeIt(targetSpan, { speed: 40 });
+    typedInstance
+      .pause(500)
+      .type(safeQuote)
+      .break()
+      .type(`<strong>- ${safeAuthor}</strong>`)
+      .exec(() => {
+        const cursor = typingEl.querySelector('.ti-cursor');
+        if (cursor) {
+          if (typeof cursor.getAnimations === 'function') {
+            cursor.getAnimations().forEach((anim) => anim.cancel());
+          }
+          cursor.remove();
+        }
+        resolve();
+      })
+      .go();
+    if (isWallpaperPaused && typedInstance) {
+      try {
+        typedInstance.freeze();
+      } catch (err) {
+        // Ignore if already destroyed
+      }
+    }
+  });
+
+  if (myQuoteGen === quoteGeneration && mainContentMode === 'quotes') {
+    if (typeof clampElementPosition === 'function') {
+      clampElementPosition('typing');
+    }
+  }
+}
+
 async function generateText() {
   const generation = ++renderGeneration;
   startedWithSource = currentWallpaperSource;
@@ -349,50 +420,26 @@ async function generateText() {
       lastCountdownText = '';
     }
 
-    cleanupTypedInstance();
-    const typingEl = document.getElementById('typing');
-    if (typingEl) typingEl.innerHTML = '';
-
     // Fetch quote and wallpaper in parallel so slow/failing quotes never block the wallpaper
     if (window.AudioVisualizer && typeof window.AudioVisualizer.randomizeColor === 'function') {
       window.AudioVisualizer.randomizeColor();
     }
     const wallpaperPromise = updateWallpaper(generation);
-    const quotePromise = fetchRandomQuote();
 
-    const quoteObj = await quotePromise;
-    if (generation !== renderGeneration) return;
-
-    const safeQuote = escapeHtml(quoteObj.quote);
-    const safeAuthor = escapeHtml(quoteObj.author);
-
-    const typingCompletePromise = new Promise((resolve) => {
-      if (!typingEl) {
-        resolve();
-        return;
+    if (mainContentMode === 'quotes') {
+      const quoteRenderPromise = renderQuoteContent();
+      await Promise.all([wallpaperPromise, quoteRenderPromise]);
+    } else {
+      quoteGeneration++;
+      cleanupTypedInstance();
+      const typingEl = document.getElementById('typing');
+      if (typingEl && mainContentMode === 'none') {
+        typingEl.innerHTML = '';
+        typingEl.style.display = 'none';
       }
-      const targetSpan = document.createElement('span');
-      typingEl.replaceChildren(targetSpan);
-      typedInstance = new TypeIt(targetSpan, { speed: 40 });
-      typedInstance
-        .pause(500)
-        .type(safeQuote)
-        .break()
-        .type(`<strong>- ${safeAuthor}</strong>`)
-        .exec(() => {
-          const cursor = typingEl.querySelector('.ti-cursor');
-          if (cursor) {
-            if (typeof cursor.getAnimations === 'function') {
-              cursor.getAnimations().forEach((anim) => anim.cancel());
-            }
-            cursor.remove();
-          }
-          resolve();
-        })
-        .go();
-    });
+      await wallpaperPromise;
+    }
 
-    await Promise.all([wallpaperPromise, typingCompletePromise]);
     if (generation !== renderGeneration) return;
 
     scheduleNextRotation(imageRotationTime);
@@ -451,6 +498,9 @@ function stopClockLoop() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  if (typeof initDraggableElements === 'function') {
+    initDraggableElements();
+  }
   startClockLoop();
 
   // Defer slightly so Wallpaper Engine's initial applyUserProperties arrives before first fetch
@@ -501,6 +551,13 @@ function applyStyleConfiguration() {
       el.style.borderRadius = '0';
     }
   });
+
+  if (typeof clampAllElementPositions === 'function') {
+    clampAllElementPositions();
+  }
+  if (typeof updateLyricsBoxWidth === 'function') {
+    updateLyricsBoxWidth();
+  }
 }
 
 function parseColorRgb(value) {
@@ -522,6 +579,7 @@ window.wallpaperPropertyListener = {
       const el = document.getElementById('clock');
       if (el && fontMapping[properties.clockfont.value]) {
         el.style.fontFamily = fontMapping[properties.clockfont.value];
+        if (typeof clampElementPosition === 'function') clampElementPosition('clock');
       }
     }
 
@@ -529,6 +587,8 @@ window.wallpaperPropertyListener = {
       const el = document.getElementById('typing');
       if (el && fontMapping[properties.quotefont.value]) {
         el.style.fontFamily = fontMapping[properties.quotefont.value];
+        if (typeof updateLyricsBoxWidth === 'function') updateLyricsBoxWidth();
+        if (typeof clampElementPosition === 'function') clampElementPosition('typing');
       }
     }
 
@@ -536,6 +596,7 @@ window.wallpaperPropertyListener = {
       const el = document.getElementById('countdown');
       if (el && fontMapping[properties.countdownfont.value]) {
         el.style.fontFamily = fontMapping[properties.countdownfont.value];
+        if (typeof clampElementPosition === 'function') clampElementPosition('countdown');
       }
     }
 
@@ -562,6 +623,50 @@ window.wallpaperPropertyListener = {
           }
         }
       }
+    }
+
+    if (properties.maincontentmode) {
+      const nextMode = properties.maincontentmode.value;
+      const modeChanged = mainContentMode !== nextMode;
+      mainContentMode = nextMode;
+
+      const typingEl = document.getElementById('typing');
+      if (mainContentMode === 'lyrics') {
+        quoteGeneration++;
+        cleanupTypedInstance();
+        if (typingEl) typingEl.innerHTML = '';
+        if (typeof setLyricsModeActive === 'function') {
+          setLyricsModeActive(true);
+        }
+      } else if (mainContentMode === 'none') {
+        quoteGeneration++;
+        if (typeof setLyricsModeActive === 'function') {
+          setLyricsModeActive(false);
+        }
+        cleanupTypedInstance();
+        if (typingEl) {
+          typingEl.innerHTML = '';
+          typingEl.style.display = 'none';
+        }
+      } else {
+        if (typeof setLyricsModeActive === 'function') {
+          setLyricsModeActive(false);
+        }
+        if (typingEl) {
+          typingEl.style.display = '';
+        }
+        if (!isInitialLoad && modeChanged) {
+          renderQuoteContent();
+        }
+      }
+    }
+
+    if (properties.lyricseffect && typeof setLyricsEffect === 'function') {
+      setLyricsEffect(properties.lyricseffect.value);
+    }
+
+    if (properties.lyricsoffset && typeof setLyricsOffset === 'function') {
+      setLyricsOffset(Number(properties.lyricsoffset.value));
     }
 
     if (properties.bottomleftmode) {
@@ -645,6 +750,20 @@ window.wallpaperPropertyListener = {
       audioUpdate.glow = Boolean(properties.audioglow.value);
     }
 
+    if (properties.lockpositions && typeof setPositionsLocked === 'function') {
+      setPositionsLocked(Boolean(properties.lockpositions.value));
+    }
+
+    if (properties.resetpositions) {
+      const resetVal = Boolean(properties.resetpositions.value);
+      if (!isInitialLoad && resetVal && !lastResetPositionsValue) {
+        if (typeof resetElementPositions === 'function') {
+          resetElementPositions();
+        }
+      }
+      lastResetPositionsValue = resetVal;
+    }
+
     if (window.AudioVisualizer && Object.keys(audioUpdate).length > 0) {
       window.AudioVisualizer.updateConfig(audioUpdate);
     }
@@ -663,8 +782,13 @@ window.wallpaperPropertyListener = {
   },
 
   applyGeneralProperties(properties) {
-    if (properties.fps && window.AudioVisualizer) {
-      window.AudioVisualizer.updateConfig({ fps: Number(properties.fps) });
+    if (properties.fps) {
+      if (window.AudioVisualizer) {
+        window.AudioVisualizer.updateConfig({ fps: Number(properties.fps) });
+      }
+      if (typeof setLyricsFps === 'function') {
+        setLyricsFps(Number(properties.fps));
+      }
     }
   },
 
@@ -673,7 +797,13 @@ window.wallpaperPropertyListener = {
     if (window.AudioVisualizer) {
       window.AudioVisualizer.setPaused(isWallpaperPaused);
     }
+    if (typeof setLyricsPaused === 'function') {
+      setLyricsPaused(isWallpaperPaused);
+    }
     if (isWallpaperPaused) {
+      if (typeof finishActiveDrag === 'function') {
+        finishActiveDrag();
+      }
       if (typedInstance) {
         try {
           typedInstance.freeze();
@@ -689,13 +819,7 @@ window.wallpaperPropertyListener = {
         clearRotationTimer();
       }
     } else {
-      if (typedInstance) {
-        try {
-          typedInstance.unfreeze();
-        } catch (err) {
-          // Ignore if already destroyed
-        }
-      }
+      unfreezeTypedInstance();
       startClockLoop();
       if (bottomLeftMode === 'weather') {
         startWeatherLoop();

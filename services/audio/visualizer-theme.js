@@ -134,7 +134,8 @@
       mode === 'wave' ||
       mode === 'line' ||
       mode === 'segments' ||
-      mode === 'mirrorbars'
+      mode === 'mirrorbars' ||
+      mode === 'dancer'
     );
   }
 

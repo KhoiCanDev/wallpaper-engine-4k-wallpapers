@@ -10,13 +10,8 @@
 				"type": "color",
 				"value": "0.9411764705882353 0.9411764705882353 0.9411764705882353"
 			},
-			"wallpaper_group": {
-				"order": 100,
-				"text": "Wallpaper Rotation Settings",
-				"type": "group"
-			},
 			"wallpapersource": {
-				"order": 110,
+				"order": 10,
 				"text": "Wallpaper Source",
 				"type": "combo",
 				"value": "bing",
@@ -32,7 +27,7 @@
 				]
 			},
 			"rotationtime": {
-				"order": 120,
+				"order": 20,
 				"text": "Rotation Interval",
 				"type": "combo",
 				"value": "10",
@@ -51,37 +46,144 @@
 					}
 				]
 			},
-			"bottomleftmode": {
-				"order": 130,
-				"text": "Bottom-Left Display",
+			"maincontentmode": {
+				"order": 30,
+				"text": "Main Content",
 				"type": "combo",
-				"value": "off",
+				"value": "quotes",
 				"options": [
 					{
-						"label": "Disabled",
-						"value": "off"
+						"label": "Quotes",
+						"value": "quotes"
 					},
 					{
-						"label": "Countdown Timer",
-						"value": "countdown"
+						"label": "Synced Lyrics (LRCLIB)",
+						"value": "lyrics"
 					},
 					{
-						"label": "Weather Info",
-						"value": "weather"
+						"label": "None (Hidden)",
+						"value": "none"
 					}
 				]
 			},
-			"weatherlocation": {
-				"condition": "bottomleftmode.value == 'weather'",
-				"order": 140,
-				"text": "Weather (Lat,Lon)",
-				"type": "textinput",
-				"value": "10.823,106.630"
+			"lyricseffect": {
+				"condition": "maincontentmode.value == 'lyrics'",
+				"order": 32,
+				"text": "Lyrics Animation Effect",
+				"type": "combo",
+				"value": "sweep",
+				"options": [
+					{
+						"label": "Karaoke Sweep",
+						"value": "sweep"
+					},
+					{
+						"label": "Word Pop",
+						"value": "pop"
+					},
+					{
+						"label": "Spotlight Glow",
+						"value": "glow"
+					},
+					{
+						"label": "Word Fade-In",
+						"value": "fade"
+					},
+					{
+						"label": "Typewriter Reveal",
+						"value": "typewriter"
+					},
+					{
+						"label": "Clean Line Highlight",
+						"value": "line"
+					}
+				]
 			},
-			"font_group": {
+			"lyricsoffset": {
+				"condition": "maincontentmode.value == 'lyrics'",
+				"fraction": true,
+				"max": 5,
+				"min": -5,
+				"order": 34,
+				"precision": 2,
+				"step": 0.1,
+				"text": "Lyrics Sync Offset (sec)",
+				"type": "slider",
+				"value": 0.5
+			},
+			"lyrics_tip": {
+				"alerttype": "info",
+				"condition": "maincontentmode.value == 'lyrics'",
+				"order": 36,
+				"text": "Hover the lyrics panel on your desktop to nudge timing with **−** / **+**.",
+				"type": "text",
+				"value": ""
+			},
+			"audiomode": {
+				"order": 40,
+				"text": "Audio Visualizer",
+				"type": "combo",
+				"value": "orb",
+				"options": [
+					{
+						"label": "Off",
+						"value": "off"
+					},
+					{
+						"label": "Centered Orb",
+						"value": "orb"
+					},
+					{
+						"label": "Radial Bars",
+						"value": "radial"
+					},
+					{
+						"label": "Beat Ripples",
+						"value": "rings"
+					},
+					{
+						"label": "Bottom Bars",
+						"value": "bars"
+					},
+					{
+						"label": "Segmented LED Bars",
+						"value": "segments"
+					},
+					{
+						"label": "Symmetric Bars",
+						"value": "mirrorbars"
+					},
+					{
+						"label": "Mirrored Wave",
+						"value": "wave"
+					},
+					{
+						"label": "Spectrum Line",
+						"value": "line"
+					},
+					{
+						"label": "Bass Glow",
+						"value": "glow"
+					},
+					{
+						"label": "Ambient Edge Vignette",
+						"value": "vignette"
+					},
+					{
+						"label": "Audio Bokeh Particles",
+						"value": "particles"
+					},
+					{
+						"label": "Stickman Dancer",
+						"value": "dancer"
+					}
+				]
+			},
+			"widgets_group": {
 				"order": 200,
-				"text": "Typography Settings",
-				"type": "group"
+				"text": "Clock & Secondary Widget",
+				"type": "group",
+				"value": ""
 			},
 			"clockfont": {
 				"order": 210,
@@ -135,62 +237,51 @@
 					}
 				]
 			},
-			"quotefont": {
+			"widgets_divider": {
+				"order": 215,
+				"style": "fade",
+				"type": "divider",
+				"value": ""
+			},
+			"bottomleftmode": {
 				"order": 220,
-				"text": "Quotes Font Style",
+				"text": "Secondary Widget",
 				"type": "combo",
-				"value": "sharetechmono",
+				"value": "off",
 				"options": [
 					{
-						"label": "Share Tech Mono (Sleek Tech)",
-						"value": "sharetechmono"
+						"label": "Disabled",
+						"value": "off"
 					},
 					{
-						"label": "Fira Code",
-						"value": "firacode"
+						"label": "Countdown Timer",
+						"value": "countdown"
 					},
 					{
-						"label": "JetBrains Mono",
-						"value": "jetbrainsmono"
-					},
-					{
-						"label": "Roboto Mono",
-						"value": "robotomono"
-					},
-					{
-						"label": "Source Code Pro",
-						"value": "sourcecodepro"
-					},
-					{
-						"label": "Inconsolata",
-						"value": "inconsolata"
-					},
-					{
-						"label": "IBM Plex Mono",
-						"value": "ibmplexmono"
-					},
-					{
-						"label": "Courier Prime",
-						"value": "courierprime"
-					},
-					{
-						"label": "VT323 (Retro)",
-						"value": "vt323"
-					},
-					{
-						"label": "Space Mono",
-						"value": "spacemono"
-					},
-					{
-						"label": "Default Monospace",
-						"value": "monospace"
+						"label": "Weather Info",
+						"value": "weather"
 					}
 				]
+			},
+			"weatherlocation": {
+				"condition": "bottomleftmode.value == 'weather'",
+				"order": 230,
+				"text": "Weather Location (Lat,Lon)",
+				"type": "textinput",
+				"value": "10.823,106.630"
+			},
+			"weather_tip": {
+				"alerttype": "info",
+				"condition": "bottomleftmode.value == 'weather'",
+				"order": 235,
+				"text": "Leave empty for automatic IP-based city detection, or enter coordinates like **10.823,106.630**.",
+				"type": "text",
+				"value": ""
 			},
 			"countdownfont": {
 				"condition": "bottomleftmode.value != 'off'",
-				"order": 230,
-				"text": "Countdown Font Style",
+				"order": 240,
+				"text": "Widget Font Style",
 				"type": "combo",
 				"value": "sharetechmono",
 				"options": [
@@ -240,10 +331,15 @@
 					}
 				]
 			},
+			"widgets_group_end": {
+				"order": 299,
+				"type": "groupend"
+			},
 			"style_group": {
 				"order": 300,
-				"text": "Visual Styling Settings",
-				"type": "group"
+				"text": "Appearance & Panel Style",
+				"type": "group",
+				"value": ""
 			},
 			"bgtype": {
 				"order": 310,
@@ -267,71 +363,73 @@
 				"type": "color",
 				"value": "0.0392156862745098 0.0392156862745098 0.0392156862745098"
 			},
-			"audio_group": {
-				"order": 400,
-				"text": "Audio Visualizer Settings",
-				"type": "group",
-				"value": ""
-			},
-			"audiomode": {
-				"order": 410,
-				"text": "Visualizer Style",
+			"quotefont": {
+				"condition": "maincontentmode.value != 'none'",
+				"order": 330,
+				"text": "Main Content Font Style",
 				"type": "combo",
-				"value": "orb",
+				"value": "sharetechmono",
 				"options": [
 					{
-						"label": "Off",
-						"value": "off"
+						"label": "Share Tech Mono (Sleek Tech)",
+						"value": "sharetechmono"
 					},
 					{
-						"label": "Centered Orb",
-						"value": "orb"
+						"label": "Fira Code",
+						"value": "firacode"
 					},
 					{
-						"label": "Radial Bars",
-						"value": "radial"
+						"label": "JetBrains Mono",
+						"value": "jetbrainsmono"
 					},
 					{
-						"label": "Beat Ripples",
-						"value": "rings"
+						"label": "Roboto Mono",
+						"value": "robotomono"
 					},
 					{
-						"label": "Bottom Bars",
-						"value": "bars"
+						"label": "Source Code Pro",
+						"value": "sourcecodepro"
 					},
 					{
-						"label": "Segmented LED Bars",
-						"value": "segments"
+						"label": "Inconsolata",
+						"value": "inconsolata"
 					},
 					{
-						"label": "Symmetric Bars",
-						"value": "mirrorbars"
+						"label": "IBM Plex Mono",
+						"value": "ibmplexmono"
 					},
 					{
-						"label": "Mirrored Wave",
-						"value": "wave"
+						"label": "Courier Prime",
+						"value": "courierprime"
 					},
 					{
-						"label": "Spectrum Line",
-						"value": "line"
+						"label": "VT323 (Retro)",
+						"value": "vt323"
 					},
 					{
-						"label": "Bass Glow",
-						"value": "glow"
+						"label": "Space Mono",
+						"value": "spacemono"
 					},
 					{
-						"label": "Ambient Edge Vignette",
-						"value": "vignette"
-					},
-					{
-						"label": "Audio Bokeh Particles",
-						"value": "particles"
+						"label": "Default Monospace",
+						"value": "monospace"
 					}
 				]
 			},
+			"style_group_end": {
+				"order": 399,
+				"type": "groupend"
+			},
+			"audio_group": {
+				"condition": "audiomode.value != 'off'",
+				"order": 400,
+				"text": "Audio Visualizer Options",
+				"type": "group",
+				"value": ""
+			},
 			"audiocolormode": {
 				"condition": "audiomode.value != 'off'",
-				"order": 420,
+				"order": 410,
 				"text": "Visualizer Color Mode",
 				"type": "combo",
 				"value": "scheme",
@@ -352,7 +450,7 @@
 			},
 			"audiocolor": {
 				"condition": "audiomode.value != 'off' && audiocolormode.value == 'custom'",
-				"order": 430,
+				"order": 420,
 				"text": "Custom Visualizer Color",
 				"type": "color",
 				"value": "1 1 1"
@@ -362,7 +460,7 @@
 				"fraction": true,
 				"max": 3,
 				"min": 0.2,
-				"order": 440,
+				"order": 430,
 				"precision": 2,
 				"step": 0.1,
 				"text": "Sensitivity",
@@ -374,7 +472,7 @@
 				"fraction": false,
 				"max": 100,
 				"min": 10,
-				"order": 450,
+				"order": 440,
 				"text": "Visualizer Opacity (%)",
 				"type": "slider",
 				"value": 60
@@ -384,14 +482,14 @@
 				"fraction": false,
 				"max": 40,
 				"min": 5,
-				"order": 460,
+				"order": 450,
 				"text": "Visualizer Height / Size (%)",
 				"type": "slider",
 				"value": 15
 			},
 			"audiobottomoffsetmode": {
-				"condition": "audiomode.value == 'bars' || audiomode.value == 'wave' || audiomode.value == 'line' || audiomode.value == 'segments' || audiomode.value == 'mirrorbars'",
-				"order": 470,
+				"condition": "audiomode.value == 'bars' || audiomode.value == 'wave' || audiomode.value == 'line' || audiomode.value == 'segments' || audiomode.value == 'mirrorbars' || audiomode.value == 'dancer'",
+				"order": 460,
 				"text": "Taskbar Offset Mode",
 				"type": "combo",
 				"value": "auto",
@@ -407,24 +505,53 @@
 				]
 			},
 			"audiobottomoffset": {
-				"condition": "(audiomode.value == 'bars' || audiomode.value == 'wave' || audiomode.value == 'line' || audiomode.value == 'segments' || audiomode.value == 'mirrorbars') && audiobottomoffsetmode.value == 'manual'",
+				"condition": "(audiomode.value == 'bars' || audiomode.value == 'wave' || audiomode.value == 'line' || audiomode.value == 'segments' || audiomode.value == 'mirrorbars' || audiomode.value == 'dancer') && audiobottomoffsetmode.value == 'manual'",
 				"fraction": false,
 				"max": 250,
 				"min": 0,
-				"order": 480,
+				"order": 470,
 				"text": "Manual Bottom Offset (px)",
 				"type": "slider",
 				"value": 48
 			},
 			"audioglow": {
 				"condition": "audiomode.value != 'off'",
-				"order": 490,
+				"order": 480,
 				"text": "Glow & Contrast Enhance",
 				"type": "bool",
 				"value": true
 			},
 			"audiogroupend": {
 				"order": 499,
+				"type": "groupend"
+			},
+			"layout_group": {
+				"order": 500,
+				"text": "Layout & Dragging",
+				"type": "group",
+				"value": ""
+			},
+			"layout_tip": {
+				"alerttype": "info",
+				"order": 505,
+				"text": "Drag the **clock**, **quotes/lyrics**, or **widget** directly on your desktop to reposition them.",
+				"type": "text",
+				"value": ""
+			},
+			"lockpositions": {
+				"order": 510,
+				"text": "Lock Element Positions",
+				"type": "bool",
+				"value": false
+			},
+			"resetpositions": {
+				"order": 520,
+				"text": "Reset Element Positions (Toggle On)",
+				"type": "bool",
+				"value": false
+			},
+			"layoutgroupend": {
+				"order": 599,
 				"type": "groupend"
 			}
 		},

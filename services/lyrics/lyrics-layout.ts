@@ -9,7 +9,9 @@ import {
 
 let headerTimeEl: HTMLElement | null = null;
 let headerOffsetValueEl: HTMLElement | null = null;
+let headerCoverEl: HTMLImageElement | null = null;
 let lastHeaderTimeText = '';
+let lastHeaderThumbnail = '';
 let measureCanvas: HTMLCanvasElement | null = null;
 let measureCtx: CanvasRenderingContext2D | null = null;
 
@@ -76,16 +78,47 @@ function createOffsetButton(label: string, title: string, onClick: () => void, e
 export function resetHeaderElements(): void {
   headerTimeEl = null;
   headerOffsetValueEl = null;
+  headerCoverEl = null;
   lastHeaderTimeText = '';
+  lastHeaderThumbnail = '';
+}
+
+function applyCoverState(img: HTMLImageElement, thumbnail: string): void {
+  if (thumbnail) {
+    if (lastHeaderThumbnail !== thumbnail) {
+      img.src = thumbnail;
+      lastHeaderThumbnail = thumbnail;
+    }
+    img.style.display = 'block';
+  } else {
+    if (lastHeaderThumbnail !== '') {
+      img.removeAttribute('src');
+      lastHeaderThumbnail = '';
+    }
+    img.style.display = 'none';
+  }
 }
 
 export function createHeaderElement(opts: HeaderCreateOptions): HTMLDivElement {
   const headerEl = document.createElement('div');
   headerEl.className = 'lyrics-header';
 
+  const trackWrap = document.createElement('span');
+  trackWrap.className = 'lyrics-header-track';
+
+  const coverImg = document.createElement('img');
+  coverImg.className = 'lyrics-header-cover';
+  coverImg.alt = '';
+  coverImg.draggable = false;
+  headerCoverEl = coverImg;
+  lastHeaderThumbnail = '';
+  applyCoverState(coverImg, opts.thumbnail);
+
   const titleSpan = document.createElement('span');
   titleSpan.className = 'lyrics-header-title';
   titleSpan.textContent = opts.headerText;
+
+  trackWrap.append(coverImg, titleSpan);
 
   const offsetControls = document.createElement('span');
   offsetControls.className = 'lyrics-offset-controls';
@@ -109,8 +142,14 @@ export function createHeaderElement(opts: HeaderCreateOptions): HTMLDivElement {
   headerTimeEl = timeSpan;
   lastHeaderTimeText = initialTimeText;
 
-  headerEl.append(titleSpan, offsetControls, timeSpan);
+  headerEl.append(trackWrap, offsetControls, timeSpan);
   return headerEl;
+}
+
+/** Update the header album cover image in place without rebuilding the lyrics DOM. */
+export function updateHeaderThumbnail(thumbnail: string): void {
+  if (!headerCoverEl) return;
+  applyCoverState(headerCoverEl, thumbnail);
 }
 
 export function updateHeaderTimeDisplay(hasTimeline: boolean, positionSec: number, durationSec: number): void {
@@ -172,14 +211,16 @@ export function updateLyricsBoxWidth(typingEl: HTMLElement | null, opts: LyricsB
   const padLeft = parseFloat(cs.paddingLeft) || 0;
   const padRight = parseFloat(cs.paddingRight) || 0;
 
-  ctx.font = `400 ${Math.round(fontSize * 0.52)}px ${fontFamily}`;
+  const headerFontPx = Math.round(fontSize * 0.52);
+  ctx.font = `400 ${headerFontPx}px ${fontFamily}`;
   const headerTime = buildHeaderTimeText(opts.hasTimeline, opts.positionSec, opts.durationSec);
   const offsetText = formatOffsetLabel(opts.effectiveOffsetSec);
   const headerMeasure = `${buildHeaderText(opts.artist, opts.title)}   − ${offsetText} +${
     headerTime ? `   ${headerTime}` : ''
   }`;
+  const coverExtraPx = opts.thumbnail ? Math.round(headerFontPx * 2.15) : 0;
   const maxTextWidth = Math.max(
-    ctx.measureText(headerMeasure).width + (headerTime ? 48 : 32),
+    ctx.measureText(headerMeasure).width + coverExtraPx + (headerTime ? 48 : 32),
     measureLyricsBodyWidth(ctx, fontSize, fontFamily, opts.currentLyrics)
   );
   const maxAllowed = Math.max(120, Math.floor(window.innerWidth * 0.6) - padLeft - padRight);

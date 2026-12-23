@@ -75,6 +75,15 @@ interface WallpaperMediaTimelineEvent {
   duration?: number;
 }
 
+interface WallpaperMediaThumbnailEvent {
+  thumbnail?: string;
+  primaryColor?: string;
+  secondaryColor?: string;
+  tertiaryColor?: string;
+  textColor?: string;
+  highContrastColor?: string;
+}
+
 interface AudioVisualizerConfig {
   mode?: string;
   colorMode?: string;
@@ -105,6 +114,7 @@ interface Window {
   ) => void;
   wallpaperRegisterMediaPlaybackListener?: (callback: (event: WallpaperMediaPlaybackEvent) => void) => void;
   wallpaperRegisterMediaTimelineListener?: (callback: (event: WallpaperMediaTimelineEvent) => void) => void;
+  wallpaperRegisterMediaThumbnailListener?: (callback: (event: WallpaperMediaThumbnailEvent) => void) => void;
   wallpaperMediaIntegration?: WallpaperMediaIntegrationConstants;
   wallpaperGetUtilities?: () => { isScreensaver(): boolean };
   AudioVisualizer?: AudioVisualizerApi;

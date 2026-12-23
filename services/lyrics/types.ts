@@ -68,6 +68,7 @@ export interface MediaState {
   title: string;
   artist: string;
   albumTitle: string;
+  thumbnail: string;
   playbackState: number;
   basePositionSec: number;
   durationSec: number;
@@ -98,12 +99,14 @@ export interface MediaEventHandlers {
   onStatusChange?: (enabled: boolean) => void;
   onTrackChange?: (changed: boolean) => void;
   onPlaybackChange?: (playbackState: number) => void;
+  onThumbnailChange?: () => void;
   onTimelineMinorTick?: () => void;
   onTimelineSeekOrStart?: () => void;
 }
 
 export interface HeaderCreateOptions {
   headerText: string;
+  thumbnail: string;
   effectiveOffsetSec: number;
   hasTimeline: boolean;
   positionSec: number;
@@ -118,6 +121,7 @@ export interface LyricsBoxWidthOptions {
   playbackState: number;
   artist: string;
   title: string;
+  thumbnail: string;
   effectiveOffsetSec: number;
   hasTimeline: boolean;
   positionSec: number;

@@ -11,6 +11,7 @@ export const mediaState: MediaState = {
   title: '',
   artist: '',
   albumTitle: '',
+  thumbnail: '',
   playbackState: MEDIA_STOPPED,
   basePositionSec: 0,
   durationSec: 0,
@@ -90,6 +91,7 @@ if (typeof window !== 'undefined') {
       const changed = nextKey !== activeTrackKey;
       if (changed) {
         activeTrackKey = nextKey;
+        mediaState.thumbnail = '';
         mediaState.basePositionSec = 0;
         mediaState.durationSec = 0;
         mediaState.hasTimeline = false;
@@ -109,6 +111,7 @@ if (typeof window !== 'undefined') {
       if (nextState === MEDIA_PLAYING) {
         mediaState.baseTimestampMs = performance.now();
       } else if (nextState === MEDIA_STOPPED) {
+        mediaState.thumbnail = '';
         mediaState.basePositionSec = 0;
         mediaState.hasTimeline = false;
       }
@@ -139,6 +142,17 @@ if (typeof window !== 'undefined') {
       mediaState.baseTimestampMs = nowMs;
       mediaState.hasTimeline = true;
       eventHandlers.onTimelineSeekOrStart?.();
+    });
+  }
+
+  if (typeof window.wallpaperRegisterMediaThumbnailListener === 'function') {
+    window.wallpaperRegisterMediaThumbnailListener((event) => {
+      const raw = event && typeof event.thumbnail === 'string' ? event.thumbnail.trim() : '';
+      const valid = raw.startsWith('data:image/') && !raw.endsWith(',');
+      const nextThumbnail = valid ? raw : '';
+      if (mediaState.thumbnail === nextThumbnail) return;
+      mediaState.thumbnail = nextThumbnail;
+      eventHandlers.onThumbnailChange?.();
     });
   }
 }

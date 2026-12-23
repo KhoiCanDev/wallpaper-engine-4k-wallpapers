@@ -49,22 +49,27 @@ export function applyFloorBreakMove(
     rFootZ = 0.06 - c1 * 0.18;
     rFootY = Math.max(0, -s1 * dir) * 0.06;
   } else if (v === 2) {
-    // Baby Freeze
-    const flip = Math.cos(groovePhase * 0.25) >= 0 ? 1 : -1;
-    hipY = -0.2;
-    torsoTilt = -0.82 * flip;
-    torsoPitch = 0.26;
-    yaw = 0.35 * flip;
-    headTilt = 0.35 * flip;
-    if (flip > 0) {
-      lHandX = -0.06; lHandY = 0.39; lHandZ = 0.1;
-      rHandX = 0.26; rHandY = 0.18; rHandZ = 0.18;
-    } else {
-      rHandX = 0.06; rHandY = 0.39; rHandZ = 0.1;
-      lHandX = -0.26; lHandY = 0.18; lHandZ = 0.18;
-    }
-    lFootX = 0.14 * flip; lFootY = 0.22 + beatPulse * 0.04; lFootZ = 0.14;
-    rFootX = 0.24 * flip; rFootY = 0.34 + beatPulse * 0.05; rFootZ = -0.06;
+    // Cossack Squat Kick: grounded deep squat with alternating side-forward kick
+    const kickR = Math.max(0, c1);
+    const kickL = Math.max(0, -c1);
+    hipX = -c1 * 0.055;
+    hipY = -0.11 - absC1 * 0.075 - beatPulse * 0.02;
+    torsoTilt = -c1 * 0.14;
+    torsoPitch = 0.12;
+    yaw = -c1 * 0.24;
+    headTilt = c1 * 0.1;
+    lHandX = -0.16 - kickL * 0.12 + kickR * 0.1;
+    rHandX = 0.16 + kickR * 0.12 - kickL * 0.1;
+    lHandY = 0.11 - kickL * 0.08;
+    rHandY = 0.11 - kickR * 0.08;
+    lHandZ = 0.18;
+    rHandZ = 0.18;
+    lFootX = -0.11 - kickL * 0.21;
+    lFootY = kickL * (0.06 + beatPulse * 0.02);
+    lFootZ = 0.02 + kickL * 0.13;
+    rFootX = 0.11 + kickR * 0.21;
+    rFootY = kickR * (0.06 + beatPulse * 0.02);
+    rFootZ = 0.02 + kickR * 0.13;
   } else if (v === 3) {
     // Chair Freeze: arched low freeze with crossed legs high
     hipY = -0.21;

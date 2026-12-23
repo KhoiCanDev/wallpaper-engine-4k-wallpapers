@@ -266,7 +266,7 @@ body {
 
 .lyrics-header {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 1rem;
   white-space: nowrap;
@@ -274,6 +274,26 @@ body {
   opacity: 0.72;
   margin-bottom: 0.45rem;
   letter-spacing: 0.5px;
+}
+
+.lyrics-header-track {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.lyrics-header-cover {
+  display: none;
+  flex: 0 0 auto;
+  width: 1.65em;
+  height: 1.65em;
+  border-radius: 4px;
+  object-fit: cover;
+  pointer-events: none;
+  user-select: none;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
 }
 
 .lyrics-header-title {

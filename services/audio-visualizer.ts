@@ -1,3 +1,4 @@
+import { setDancerLyricsTracking } from './lyrics-service';
 import { bottomBarModes } from './audio/modes-bars';
 import { dancerModes } from './audio/modes-dancer';
 import { glowModes } from './audio/modes-glow';
@@ -27,9 +28,11 @@ export const AudioVisualizer: AudioVisualizerApi = {
     if (!partial) return;
     if (typeof partial.mode === 'string') {
       if (state.mode !== partial.mode) {
+        engine.cancelWakeup();
         modes[state.mode]?.reset?.();
       }
       state.mode = partial.mode;
+      setDancerLyricsTracking(state.mode === 'dancer');
       const canvas = engine.getCanvas();
       if (canvas?.style) {
         canvas.style.display = state.mode === 'off' ? 'none' : 'block';

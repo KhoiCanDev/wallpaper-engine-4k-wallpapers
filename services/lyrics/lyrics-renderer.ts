@@ -6,6 +6,7 @@ import {
   createHeaderElement,
   resetHeaderElements,
   updateHeaderOffsetDisplay,
+  updateHeaderThumbnail,
   updateHeaderTimeDisplay,
   updateLyricsBoxWidth
 } from './lyrics-layout';
@@ -166,6 +167,7 @@ export function refreshLyricsDisplay(ctx: LyricsRenderContext): void {
 
   const signature = `${ctx.activeTrackKey}|${stateTag}|${headerText}`;
   if (signature === lastRenderedSignature) {
+    updateHeaderThumbnail(mediaState.thumbnail);
     updateHeaderTimeDisplay(mediaState.hasTimeline, ctx.positionSec, mediaState.durationSec);
     updateHeaderOffsetDisplay(ctx.effectiveOffsetSec);
     return;
@@ -175,8 +177,8 @@ export function refreshLyricsDisplay(ctx: LyricsRenderContext): void {
   typingEl.style.display = 'block';
 
   const headerEl = createHeaderElement({
-    headerText, effectiveOffsetSec: ctx.effectiveOffsetSec, hasTimeline: mediaState.hasTimeline,
-    positionSec: ctx.positionSec, durationSec: mediaState.durationSec,
+    headerText, thumbnail: mediaState.thumbnail, effectiveOffsetSec: ctx.effectiveOffsetSec,
+    hasTimeline: mediaState.hasTimeline, positionSec: ctx.positionSec, durationSec: mediaState.durationSec,
     onNudgeOffset: ctx.onNudgeOffset, onResetOffset: ctx.onResetOffset
   });
   const bodyNode = buildLyricsBodyNode(stateTag, activeIdx, posSec, ctx);
@@ -184,9 +186,9 @@ export function refreshLyricsDisplay(ctx: LyricsRenderContext): void {
 
   updateLyricsBoxWidth(typingEl, {
     active: ctx.lyricsModeActive, enabled: mediaState.enabled, playbackState: mediaState.playbackState,
-    artist: mediaState.artist, title: mediaState.title, effectiveOffsetSec: ctx.effectiveOffsetSec,
-    hasTimeline: mediaState.hasTimeline, positionSec: ctx.positionSec, durationSec: mediaState.durationSec,
-    currentLyrics: ctx.currentLyrics
+    artist: mediaState.artist, title: mediaState.title, thumbnail: mediaState.thumbnail,
+    effectiveOffsetSec: ctx.effectiveOffsetSec, hasTimeline: mediaState.hasTimeline,
+    positionSec: ctx.positionSec, durationSec: mediaState.durationSec, currentLyrics: ctx.currentLyrics
   });
   clampElementPosition('typing');
 }

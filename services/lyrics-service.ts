@@ -3,7 +3,7 @@ import { fetchTrackLyrics } from './lyrics/lyrics-api';
 import { cleanupLegacyLyricsCache, getCachedLyrics, normalizeLyricsPayload } from './lyrics/lyrics-cache';
 import {
   loadPanelOffset, persistPanelOffset, resetHeaderElements,
-  updateHeaderOffsetDisplay, updateHeaderTimeDisplay, updateLyricsBoxWidth as updateLayoutBoxWidth
+  updateHeaderOffsetDisplay, updateHeaderThumbnail, updateHeaderTimeDisplay, updateLyricsBoxWidth as updateLayoutBoxWidth
 } from './lyrics/lyrics-layout';
 import {
   clearActiveWordNodes, invalidateRenderedSignature,
@@ -19,7 +19,14 @@ import { parseLyricsFile } from './lyrics/yaml-lyrics-parser';
 
 export { cleanTrackQuery, findActiveLyricIndex, getMediaTimelineSnapshot, parseLrc, parseLyricsFile };
 
+export interface LyricPhraseSnapshot {
+  hasSyncedPhrases: boolean;
+  phraseIndex: number;
+  isInstrumentalGap: boolean;
+}
+
 let lyricsModeActive = false;
+let dancerLyricsTracking = false;
 let lyricsPaused = false;
 let lyricsFps = 30;
 let lyricsEffect: LyricsEffect = 'sweep';
@@ -71,9 +78,9 @@ export function updateLyricsBoxWidth(): void {
   const typingEl = typeof document !== 'undefined' ? document.getElementById('typing') : null;
   updateLayoutBoxWidth(typingEl, {
     active: lyricsModeActive, enabled: mediaState.enabled, playbackState: mediaState.playbackState,
-    artist: mediaState.artist, title: mediaState.title, effectiveOffsetSec: getEffectiveOffsetSec(),
-    hasTimeline: mediaState.hasTimeline, positionSec: getCurrentPlaybackPositionSec(),
-    durationSec: mediaState.durationSec, currentLyrics
+    artist: mediaState.artist, title: mediaState.title, thumbnail: mediaState.thumbnail,
+    effectiveOffsetSec: getEffectiveOffsetSec(), hasTimeline: mediaState.hasTimeline,
+    positionSec: getCurrentPlaybackPositionSec(), durationSec: mediaState.durationSec, currentLyrics
   });
 }
 
@@ -113,6 +120,38 @@ async function loadLyricsForActiveTrack(): Promise<void> {
   refreshLyricsDisplay();
 }
 
+const phraseSnapshot: LyricPhraseSnapshot = {
+  hasSyncedPhrases: false,
+  phraseIndex: -1,
+  isInstrumentalGap: false
+};
+
+/** Return zero-allocation vocal phrase state for syncing dancer move transitions to 1-2 sung lines. */
+export function getLyricPhraseSnapshot(): LyricPhraseSnapshot {
+  const lines = currentLyrics && !currentLyrics.instrumental ? currentLyrics.syncedLines : null;
+  if (!lines || lines.length === 0 || !mediaState.enabled || !mediaState.hasTimeline) {
+    phraseSnapshot.hasSyncedPhrases = false;
+    phraseSnapshot.phraseIndex = -1;
+    phraseSnapshot.isInstrumentalGap = false;
+    return phraseSnapshot;
+  }
+  const idx = findActiveLyricIndex(lines, getLyricsSyncPositionSec());
+  phraseSnapshot.hasSyncedPhrases = true;
+  phraseSnapshot.phraseIndex = idx;
+  phraseSnapshot.isInstrumentalGap = idx < 0 || lines[idx].text === '···';
+  return phraseSnapshot;
+}
+
+/** Enable background lyrics lookup when the dancer visualizer is active even if #typing shows quotes. */
+export function setDancerLyricsTracking(active: boolean): void {
+  const next = Boolean(active);
+  if (dancerLyricsTracking === next) return;
+  dancerLyricsTracking = next;
+  if (dancerLyricsTracking && !lyricsPaused && mediaState.title && !currentLyrics && !isFetchingLyrics) {
+    void loadLyricsForActiveTrack();
+  }
+}
+
 export function setLyricsModeActive(active: boolean): void {
   lyricsModeActive = Boolean(active);
   invalidateRenderedSignature();
@@ -137,7 +176,13 @@ export function setLyricsPaused(paused: boolean): void {
   if (lyricsPaused === nextPaused) return;
   lyricsPaused = nextPaused;
   syncLoop.updateLyricsSyncLoop();
-  if (!lyricsPaused && lyricsModeActive) refreshLyricsDisplay();
+  if (!lyricsPaused) {
+    if ((lyricsModeActive || dancerLyricsTracking) && mediaState.title && !currentLyrics && !isFetchingLyrics) {
+      void loadLyricsForActiveTrack();
+    } else if (lyricsModeActive) {
+      refreshLyricsDisplay();
+    }
+  }
 }
 
 export function setLyricsFps(fps: number): void {
@@ -167,12 +212,19 @@ const syncAndRefresh = (): void => { syncLoop.updateLyricsSyncLoop(); refreshLyr
 setMediaEventHandlers({
   onStatusChange: syncAndRefresh,
   onPlaybackChange: syncAndRefresh,
+  onThumbnailChange: () => {
+    if (!lyricsModeActive) return;
+    updateHeaderThumbnail(mediaState.thumbnail);
+    updateLyricsBoxWidth();
+  },
   onTrackChange: (changed) => {
     if (changed) {
       currentLyrics = null;
       isFetchingLyrics = false;
       invalidateRenderedSignature();
-      if (lyricsModeActive) void loadLyricsForActiveTrack();
+      if ((lyricsModeActive || dancerLyricsTracking) && !lyricsPaused) {
+        void loadLyricsForActiveTrack();
+      }
     } else if (lyricsModeActive) refreshLyricsDisplay();
   },
   onTimelineMinorTick: () =>

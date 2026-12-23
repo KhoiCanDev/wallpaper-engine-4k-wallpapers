@@ -236,7 +236,7 @@ test('cached profile drop lookahead disarms when entering a beatless legato pass
   }
 });
 
-test('cached step-drop profile preserves dropArmed across bucket boundary until kick triggers dropArrived', () => {
+test('cached step-drop profile preserves dropArmed across drumless pre-drop breakdown until kick triggers dropArrived', () => {
   const store = new Map<string, string>();
   const prevStorage = globalThis.localStorage;
   Object.defineProperty(globalThis, 'localStorage', {
@@ -268,31 +268,30 @@ test('cached step-drop profile preserves dropArmed across bucket boundary until 
     rt.trackHasTimeline = true;
     rt.trackDurSec = 120;
     rt.trackKey = 'percussive-step-drop';
-    rt.trackPosSec = 6.5;
+    rt.trackPosSec = 6.0;
 
     let initialMove = -1;
     let moveBeforeDropKick = -1;
     let moveOnDropKick = -1;
-    let prevBass = 0.12;
 
-    // 3 kicks total: f=2 (6.57s), f=16 (7.03s), f=32 (7.57s, 2 frames after the 7.50s bucket boundary)
-    // Because minimum beat quota is >= 4, only dropArrived can switch moves on f=32
-    for (let f = 0; f <= 32; f++) {
-      rt.trackPosSec = 6.5 + f * rt.elapsed;
-      const isKick = f === 2 || f === 16 || f === 32;
-      const bass = isKick ? 0.78 : Math.max(0.12, prevBass * 0.7);
-      prevBass = bass;
-      const mid = isKick ? 0.55 : 0.36;
-      const high = f % 7 === 0 ? 0.48 : 0.22;
-      fillSpectrum(rt, bass, mid, high, 0.15);
+    // 1.5s drumless hi-hat riser (f=0..46, bass=0.14): beatConfidence decays below 0.35 while high-flux keeps legato < 0.5
+    // At f=45 (7.50s), lookahead crosses the step boundary (dropDelta=0); drop kick arrives 2 frames later at f=47 (7.57s)
+    for (let f = 0; f <= 47; f++) {
+      rt.trackPosSec = 6.0 + f * rt.elapsed;
+      const isDropKick = f === 47;
+      const bass = isDropKick ? 0.78 : 0.14;
+      const mid = isDropKick ? 0.55 : 0.35;
+      const high = isDropKick ? 0.48 : f % 2 === 0 ? 0.95 : 0.05;
+      fillSpectrum(rt, bass, mid, high, isDropKick ? 0.15 : 0.08);
       updateDancer(rt);
 
       const idx = getActiveMoveIndex();
       if (f === 0) initialMove = idx;
-      if (f === 31) moveBeforeDropKick = idx;
-      if (f === 32) moveOnDropKick = idx;
+      if (f === 46) moveBeforeDropKick = idx;
+      if (f === 47) moveOnDropKick = idx;
     }
 
+    assert.ok(getLegato() < 0.5, `expected pre-drop riser to keep legato < 0.5, got ${getLegato()}`);
     assert.equal(moveBeforeDropKick, initialMove, 'expected no premature switch before post-7.5s kick');
     assert.notEqual(
       moveOnDropKick,

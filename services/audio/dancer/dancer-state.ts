@@ -255,7 +255,7 @@ export function updateDancer(rt: AudioVisualizerRuntime): boolean {
       : null;
   const lookaheadValid = Boolean(lookahead && lookahead.valid);
   if (st.dropArmed) st.dropArmedSec += elapsed;
-  if (!lookaheadValid || mus.legato >= 0.5 || st.dropArmedSec > 2.5) {
+  if (!lookaheadValid || mus.legato >= 0.5 || st.dropArmedSec > 3.2) {
     st.dropArmed = false;
     st.dropArmedSec = 0;
   } else if (
@@ -376,12 +376,6 @@ export function updateDancer(rt: AudioVisualizerRuntime): boolean {
     }
   } else {
     st.beatPulse *= Math.exp(-7 * elapsed);
-  }
-
-  // Disarm passed drops during beatless passages where crisp-beat else branch does not run
-  if (st.dropArmed && mus.beatConfidence < 0.35 && lookaheadValid && lookahead && lookahead.dropDelta <= 0.02) {
-    st.dropArmed = false;
-    st.dropArmedSec = 0;
   }
 
   if (st.currentSection === 'main' && (receiving || st.energy >= 0.01)) {

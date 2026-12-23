@@ -253,9 +253,11 @@ export function updateDancer(rt: AudioVisualizerRuntime): boolean {
       ? sampleProfileLookahead(st.activeProfile, rt.trackPosSec)
       : null;
   const lookaheadValid = Boolean(lookahead && lookahead.valid);
-  if (!lookaheadValid) {
+  if (!lookaheadValid || mus.legato >= 0.5) {
     st.dropArmed = false;
-  } else if (lookahead && lookahead.dropDelta > 0.18 && lookahead.lookaheadEnergy >= 0.32 && mus.legato < 0.5) {
+  } else if (st.dropArmed && lookahead && lookahead.dropDelta <= 0.02) {
+    st.dropArmed = false;
+  } else if (lookahead && lookahead.dropDelta > 0.18 && lookahead.lookaheadEnergy >= 0.32) {
     st.dropArmed = true;
   }
   const predictedEnergy =
@@ -350,9 +352,6 @@ export function updateDancer(rt: AudioVisualizerRuntime): boolean {
           st.spinRemaining = Math.PI * 2;
         }
       } else {
-        if (st.dropArmed && lookaheadValid && lookahead && lookahead.dropDelta <= 0.02) {
-          st.dropArmed = false;
-        }
         if (activeMoveDef.spinEvery > 0 && st.beatCount % activeMoveDef.spinEvery === 0 && st.spinRemaining <= 0.05) {
           st.spinRemaining = Math.PI * 2;
         }

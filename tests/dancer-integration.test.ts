@@ -165,3 +165,73 @@ test('dancer settles cleanly to zero-CPU idle sleep when audio stops', () => {
   assert.equal(active, false, 'expected updateDancer to return false once silent pose settles');
   assert.ok(wakeDelay >= 8000, `expected idle wakeup scheduled >= 8000ms, got ${wakeDelay}`);
 });
+
+test('cached profile drop lookahead disarms when entering a beatless legato passage', () => {
+  const store = new Map<string, string>();
+  const prevStorage = globalThis.localStorage;
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        store.set(k, v);
+      },
+      removeItem: (k: string) => {
+        store.delete(k);
+      }
+    }
+  });
+
+  try {
+    // 120s track (240 buckets at 0.5s): low ('8' ≈ 0.127) through 7.5s, then high ('a' ≈ 0.571)
+    // At trackPosSec = 6.0s, lookahead sees dropDelta ≈ 0.222 > 0.18 and arms dropArmed while legato < 0.5
+    const buckets = '8'.repeat(15) + 'a'.repeat(225);
+    store.set(
+      'we4kw.dancerProfiles.v1',
+      JSON.stringify([
+        { k: 'percussive-to-legato', d: 120, b: 128, e: 0.35, p: 0.72, g: buckets }
+      ])
+    );
+
+    resetDancer();
+    const rt = makeRuntime();
+    rt.trackPlaying = true;
+    rt.trackHasTimeline = true;
+    rt.trackDurSec = 120;
+    rt.trackKey = 'percussive-to-legato';
+    rt.trackPosSec = 6.0;
+
+    let initialMove = -1;
+    const seenChillMoves = new Set<number>();
+
+    // Simulate 20s (600 frames at 30 FPS) of beatless solo piano after the cached opening arms dropArmed
+    for (let f = 0; f < 600; f++) {
+      rt.trackPosSec = 6.0 + f * rt.elapsed;
+      const bass = 0.08 + Math.sin(f * 0.06) * 0.015;
+      const mid = 0.22 + Math.sin(f * 0.09) * 0.04;
+      const high = 0.08 + Math.cos(f * 0.07) * 0.02;
+      fillSpectrum(rt, bass, mid, high, 0.014);
+      updateDancer(rt);
+
+      const idx = getActiveMoveIndex();
+      if (f === 0) initialMove = idx;
+      if (MOVES[idx].family === 'chill') seenChillMoves.add(idx);
+    }
+
+    assert.notEqual(MOVES[initialMove].family, 'chill', 'expected percussive cached profile to start in street move');
+    assert.notEqual(MOVES[initialMove].family, 'lyrical', 'expected percussive cached profile to start in street move');
+    assert.ok(getLegato() > 0.75, `expected legato > 0.75 after beatless passage, got ${getLegato()}`);
+    assert.equal(
+      MOVES[getActiveMoveIndex()].family,
+      'chill',
+      'expected stale dropArmed to clear so dancer cross-switches into chill'
+    );
+    assert.ok(
+      seenChillMoves.size >= 2,
+      `expected time-phrase switching to rotate across >= 2 chill moves, saw ${seenChillMoves.size}`
+    );
+  } finally {
+    resetDancer();
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: prevStorage });
+  }
+});

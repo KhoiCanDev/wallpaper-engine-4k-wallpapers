@@ -80,10 +80,10 @@ dancer-state.ts (2-Axis Musicality Analyzer)
 ### 3.2 2-Axis Musicality Analyzer (`dancer-state.ts`)
 
 1. **Volume-Independent Macro-Dynamic Swell (`swellEnergy`, `0..1`)**:
-   - Track a slow-decaying reference ceiling `refPeak` (initialized to `0.025` on track change, minimum floor `0.012`):
-     `refPeak = Math.max(rawRms, refPeak * Math.exp(-0.028 * elapsed), 0.012)` (~25s half-life while `receiving`).
-   - Instant macro level `rawNorm = clamp(Math.sqrt(rawRms / refPeak), 0, 1)`, exponentially smoothed into `swellEnergy` (`rise = 4.5/s`, `fall = 1.8/s`).
-   - Because `refPeak` calibrates to the user's playback volume over ~25s windows, quiet 15% Windows volume still reaches full normalized scale on choruses/climaxes, while intimate verses/solos within a track sit naturally at `0.10–0.32` and crescendos climb to `0.50–0.95`.
+   - Track a slow-decaying reference ceiling `refPeak` (initialized to `0.03` on track change, minimum floor `0.03`):
+     `refPeak = Math.max(rawRms, refPeak * Math.exp(-0.028 * elapsed), 0.03)` (~25s half-life while `receiving`).
+   - Combine broadband spectral fullness `broadband = clamp(bassLevel * 0.24 + midEnergy * 0.50 + highEnergy * 0.26, 0, 1)` with macro-dynamic gain `macroGain = rawRms > 0 ? clamp(Math.sqrt(rawRms / refPeak), 0.35, 1.15) : 1` to obtain `instantSwell = clamp(broadband * macroGain, 0, 1)`, exponentially smoothed into `swellEnergy` (`rise = 4.5/s`, `fall = 1.8/s`).
+   - Sparse solo instruments (piano, acoustic guitar) stay low (`0.10–0.30`) even on constant-volume tracks, full orchestral/vocal tuttis reach `0.50–0.95` even at low Windows volume, and quiet adagio bridges right after a loud climax immediately scale down via `macroGain`.
    - When cached replay lookahead is active (`legato >= 0.50 && lookahead.valid`), compute `predictedSwell = swellEnergy * 0.40 + lookahead.lookaheadEnergy * 0.40 + lookahead.currentEnergy * 0.20`; otherwise `predictedSwell = swellEnergy`.
 
 2. **Percussiveness, Beat Confidence & Continuous `legato` (`0..1`)**:

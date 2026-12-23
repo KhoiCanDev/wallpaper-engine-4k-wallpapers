@@ -1,7 +1,7 @@
 import type { AudioVisualizerRuntime } from '../visualizer-types';
 import type { MoveDef, SongPace, SongSection } from './types';
 
-// 50-move catalog grouped into 8 choreography families
+// 66-move catalog grouped into 10 choreography families
 // travelSpeed > 0 roams horizontally; spinEvery > 0 triggers 360 spins on beat cadence
 export const MOVES: readonly MoveDef[] = [
   // 0..7: Groove & Bounce
@@ -54,14 +54,32 @@ export const MOVES: readonly MoveDef[] = [
   // 41..45: Breaking Floor & Freezes
   { family: 'floor', v: 0, tier: 'medium', travelSpeed: 0, spinEvery: 0 }, // 41: Floor Six-Step
   { family: 'floor', v: 1, tier: 'medium', travelSpeed: 0, spinEvery: 0 }, // 42: Reverse Six-Step
-  { family: 'floor', v: 2, tier: 'fast', travelSpeed: 0, spinEvery: 0 }, // 43: Baby Freeze
+  { family: 'floor', v: 2, tier: 'fast', travelSpeed: 0, spinEvery: 0 }, // 43: Cossack Squat Kick
   { family: 'floor', v: 3, tier: 'fast', travelSpeed: 0, spinEvery: 0 }, // 44: Chair Freeze
   { family: 'floor', v: 4, tier: 'fast', travelSpeed: 0, spinEvery: 0 }, // 45: One-Hand Pike Freeze
   // 46..49: Latin & Finale Energy
   { family: 'party', v: 0, tier: 'slow', travelSpeed: 0, spinEvery: 0 }, // 46: Salsa Hip Twist
   { family: 'party', v: 1, tier: 'fast', travelSpeed: 0, spinEvery: 0 }, // 47: Cross Kick / Charleston
   { family: 'party', v: 2, tier: 'fast', travelSpeed: 0, spinEvery: 0 }, // 48: Clap & Jump
-  { family: 'party', v: 3, tier: 'fast', travelSpeed: 0, spinEvery: 0 } // 49: Victory Fist-Pump Jump
+  { family: 'party', v: 3, tier: 'fast', travelSpeed: 0, spinEvery: 0 }, // 49: Victory Fist-Pump Jump
+  // 50..57: Chill Headphone Vibing & Intimate Slow Sway
+  { family: 'chill', v: 0, tier: 'chill', travelSpeed: 0, spinEvery: 0 }, // 50: One-Hand Headphone Hold & Sway
+  { family: 'chill', v: 1, tier: 'chill', travelSpeed: 0, spinEvery: 0 }, // 51: Two-Hand Headphone Immersion
+  { family: 'chill', v: 2, tier: 'chill', travelSpeed: 0, spinEvery: 0 }, // 52: Hoodie-Pocket Lean & Nod
+  { family: 'chill', v: 3, tier: 'chill', travelSpeed: 0, spinEvery: 0 }, // 53: Soulful Figure-8 Sway
+  { family: 'chill', v: 4, tier: 'chill', travelSpeed: 0.026, spinEvery: 0 }, // 54: Contemplative Stage Stroll
+  { family: 'chill', v: 5, tier: 'chill', travelSpeed: 0, spinEvery: 0 }, // 55: Heart-Feel Chest Touch
+  { family: 'chill', v: 6, tier: 'chill', travelSpeed: 0, spinEvery: 0 }, // 56: Slow Lo-Fi Pocket Sway
+  { family: 'chill', v: 7, tier: 'chill', travelSpeed: 0, spinEvery: 0 }, // 57: Gentle Breath & Sky Gaze
+  // 58..65: Lyrical Contemporary & Orchestral Expression
+  { family: 'lyrical', v: 0, tier: 'lyrical', travelSpeed: 0, spinEvery: 0 }, // 58: Maestro Air-Conducting
+  { family: 'lyrical', v: 1, tier: 'lyrical', travelSpeed: 0, spinEvery: 0 }, // 59: Orchestral Crescendo Rise
+  { family: 'lyrical', v: 2, tier: 'lyrical', travelSpeed: 0, spinEvery: 0 }, // 60: Cross-to-Open Horizon Arc
+  { family: 'lyrical', v: 3, tier: 'lyrical', travelSpeed: 0.036, spinEvery: 0 }, // 61: Lyrical Waltz Glide
+  { family: 'lyrical', v: 4, tier: 'lyrical', travelSpeed: 0, spinEvery: 0 }, // 62: Alternating Melody Reach
+  { family: 'lyrical', v: 5, tier: 'lyrical', travelSpeed: 0, spinEvery: 8 }, // 63: Graceful Slow Pirouette
+  { family: 'lyrical', v: 6, tier: 'lyrical', travelSpeed: 0, spinEvery: 0 }, // 64: Strings Ribbon Flow
+  { family: 'lyrical', v: 7, tier: 'lyrical', travelSpeed: 0, spinEvery: 0 } // 65: Soaring Horizon Lean
 ];
 
 export const MOVE_COUNT = MOVES.length;
@@ -85,9 +103,18 @@ export function shuffleMoveDeck(avoidMove: number): void {
   moveDeckPos = 0;
 }
 
-export function getSongPace(beatPeriodSec: number, songAvgEnergy: number, beatCount: number): SongPace {
+export function getSongPace(
+  beatPeriodSec: number,
+  songAvgEnergy: number,
+  beatCount: number,
+  legato = 0,
+  swellEnergy = songAvgEnergy
+): SongPace {
+  if (legato >= 0.55) {
+    return swellEnergy >= 0.44 ? 'lyrical' : 'chill';
+  }
   const bpm = 60 / Math.max(0.25, beatPeriodSec);
-  if (songAvgEnergy < 0.28 || (beatCount >= 3 && bpm < 96 && songAvgEnergy < 0.45)) {
+  if (songAvgEnergy < 0.26 || (beatCount >= 3 && bpm < 94 && songAvgEnergy < 0.46)) {
     return 'slow';
   }
   if (songAvgEnergy >= 0.48 || (beatCount >= 3 && bpm >= 126 && songAvgEnergy >= 0.34)) {
@@ -96,18 +123,25 @@ export function getSongPace(beatPeriodSec: number, songAvgEnergy: number, beatCo
   return 'medium';
 }
 
-export function isMoveAllowedForPace(idx: number, pace: SongPace): boolean {
-  const tier = MOVES[idx].tier;
-  if (pace === 'slow') return tier === 'slow';
+export function isMoveAllowedForPace(idx: number, pace: SongPace, legato = 0): boolean {
+  const def = MOVES[idx];
+  const tier = def.tier;
+  if (pace === 'chill') return tier === 'chill';
+  if (pace === 'lyrical') return tier === 'lyrical';
+  if (pace === 'slow') {
+    if (tier === 'chill') return true;
+    if (tier !== 'slow') return false;
+    return legato < 0.4 || def.family === 'groove' || def.family === 'travel';
+  }
   if (pace === 'medium') return tier === 'medium' || tier === 'slow';
   return tier === 'fast' || tier === 'medium';
 }
 
-export function drawNextMove(pace: SongPace, currentMoveIndex: number): number {
+export function drawNextMove(pace: SongPace, currentMoveIndex: number, legato = 0): number {
   for (let pass = 0; pass < 2; pass++) {
     for (let i = moveDeckPos; i < MOVE_COUNT; i++) {
       const candidate = moveDeck[i];
-      if (candidate !== currentMoveIndex && isMoveAllowedForPace(candidate, pace)) {
+      if (candidate !== currentMoveIndex && isMoveAllowedForPace(candidate, pace, legato)) {
         moveDeck[i] = moveDeck[moveDeckPos];
         moveDeck[moveDeckPos] = candidate;
         moveDeckPos++;
@@ -116,7 +150,35 @@ export function drawNextMove(pace: SongPace, currentMoveIndex: number): number {
     }
     shuffleMoveDeck(currentMoveIndex);
   }
-  return 0;
+  return pace === 'chill' ? 50 : pace === 'lyrical' ? 58 : 0;
+}
+
+/** Pick a musical phrase length (4, 8, 12, or 16 beats) tailored to the move family and song pace. */
+export function pickMoveBeatQuota(moveIdx: number, pace: SongPace): number {
+  const def = MOVES[moveIdx] || MOVES[0];
+  const r = Math.random();
+  if (def.family === 'chill' || def.family === 'lyrical') {
+    return r < 0.35 ? 8 : r < 0.78 ? 12 : 16;
+  }
+  if (def.family === 'floor' || def.spinEvery > 0) {
+    return r < 0.7 ? 4 : 8;
+  }
+  if (def.family === 'travel' || def.family === 'groove') {
+    if (pace === 'fast') return r < 0.45 ? 8 : r < 0.8 ? 12 : 16;
+    return r < 0.3 ? 8 : r < 0.7 ? 12 : 16;
+  }
+  if (pace === 'fast') return r < 0.35 ? 4 : r < 0.82 ? 8 : 12;
+  if (pace === 'slow') return r < 0.15 ? 4 : r < 0.65 ? 8 : 12;
+  return r < 0.25 ? 4 : r < 0.75 ? 8 : 12;
+}
+
+/** Pick a 1- or 2-phrase vocal quota when synced lyrics are driving move changes. */
+export function pickMovePhraseQuota(moveIdx: number): number {
+  const def = MOVES[moveIdx] || MOVES[0];
+  if (def.family === 'floor' || def.spinEvery > 0) {
+    return Math.random() < 0.75 ? 1 : 2;
+  }
+  return Math.random() < 0.45 ? 1 : 2;
 }
 
 export function getSongSection(rt: AudioVisualizerRuntime): SongSection {

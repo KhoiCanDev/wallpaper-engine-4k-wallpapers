@@ -6,9 +6,11 @@ export type MoveCategory =
   | 'hiphop'
   | 'toprock'
   | 'floor'
-  | 'party';
+  | 'party'
+  | 'chill'
+  | 'lyrical';
 
-export type PaceTier = 'slow' | 'medium' | 'fast';
+export type PaceTier = 'chill' | 'lyrical' | 'slow' | 'medium' | 'fast';
 
 export type SongPace = PaceTier;
 

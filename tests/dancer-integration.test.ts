@@ -235,3 +235,72 @@ test('cached profile drop lookahead disarms when entering a beatless legato pass
     Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: prevStorage });
   }
 });
+
+test('cached step-drop profile preserves dropArmed across bucket boundary until kick triggers dropArrived', () => {
+  const store = new Map<string, string>();
+  const prevStorage = globalThis.localStorage;
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        store.set(k, v);
+      },
+      removeItem: (k: string) => {
+        store.delete(k);
+      }
+    }
+  });
+
+  try {
+    // Low ('8' ≈ 0.127) through 7.5s, then high ('z' ≈ 0.968) step drop from 7.5s onward
+    const buckets = '8'.repeat(15) + 'z'.repeat(225);
+    store.set(
+      'we4kw.dancerProfiles.v1',
+      JSON.stringify([
+        { k: 'percussive-step-drop', d: 120, b: 128, e: 0.35, p: 0.72, g: buckets }
+      ])
+    );
+
+    resetDancer();
+    const rt = makeRuntime();
+    rt.trackPlaying = true;
+    rt.trackHasTimeline = true;
+    rt.trackDurSec = 120;
+    rt.trackKey = 'percussive-step-drop';
+    rt.trackPosSec = 6.5;
+
+    let initialMove = -1;
+    let moveBeforeDropKick = -1;
+    let moveOnDropKick = -1;
+    let prevBass = 0.12;
+
+    // 3 kicks total: f=2 (6.57s), f=16 (7.03s), f=32 (7.57s, 2 frames after the 7.50s bucket boundary)
+    // Because minimum beat quota is >= 4, only dropArrived can switch moves on f=32
+    for (let f = 0; f <= 32; f++) {
+      rt.trackPosSec = 6.5 + f * rt.elapsed;
+      const isKick = f === 2 || f === 16 || f === 32;
+      const bass = isKick ? 0.78 : Math.max(0.12, prevBass * 0.7);
+      prevBass = bass;
+      const mid = isKick ? 0.55 : 0.36;
+      const high = f % 7 === 0 ? 0.48 : 0.22;
+      fillSpectrum(rt, bass, mid, high, 0.15);
+      updateDancer(rt);
+
+      const idx = getActiveMoveIndex();
+      if (f === 0) initialMove = idx;
+      if (f === 31) moveBeforeDropKick = idx;
+      if (f === 32) moveOnDropKick = idx;
+    }
+
+    assert.equal(moveBeforeDropKick, initialMove, 'expected no premature switch before post-7.5s kick');
+    assert.notEqual(
+      moveOnDropKick,
+      initialMove,
+      'expected dropArrived to fire immediately on the kick 2 frames after the 7.50s bucket boundary'
+    );
+  } finally {
+    resetDancer();
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: prevStorage });
+  }
+});

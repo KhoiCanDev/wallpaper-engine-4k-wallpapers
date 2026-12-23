@@ -53,7 +53,7 @@ const st = {
   prevMoveIndex: 50, transitionProgress: 1,
   sectionClockSec: 0, lastSeenTrackKey: '', outroSpinTriggered: false,
   profileLoadedKey: '', activeProfile: null as SongProfile | null,
-  profileBpmLocked: false, dropArmed: false, lastTrackPosSec: 0
+  profileBpmLocked: false, dropArmed: false, dropArmedSec: 0, lastTrackPosSec: 0
 };
 
 function randomIdleRestMs(): number {
@@ -158,6 +158,7 @@ export function updateDancer(rt: AudioVisualizerRuntime): boolean {
     st.activeProfile = null;
     st.profileBpmLocked = false;
     st.dropArmed = false;
+    st.dropArmedSec = 0;
     resetMusicalityState(mus);
     st.moveIndex = 50;
     st.activeMovePace = 'chill';
@@ -253,12 +254,18 @@ export function updateDancer(rt: AudioVisualizerRuntime): boolean {
       ? sampleProfileLookahead(st.activeProfile, rt.trackPosSec)
       : null;
   const lookaheadValid = Boolean(lookahead && lookahead.valid);
-  if (!lookaheadValid || mus.legato >= 0.5) {
+  if (st.dropArmed) st.dropArmedSec += elapsed;
+  if (!lookaheadValid || mus.legato >= 0.5 || st.dropArmedSec > 2.5) {
     st.dropArmed = false;
-  } else if (st.dropArmed && lookahead && lookahead.dropDelta <= 0.02) {
-    st.dropArmed = false;
-  } else if (lookahead && lookahead.dropDelta > 0.18 && lookahead.lookaheadEnergy >= 0.32) {
+    st.dropArmedSec = 0;
+  } else if (
+    !st.dropArmed &&
+    lookahead &&
+    lookahead.dropDelta > 0.18 &&
+    lookahead.lookaheadEnergy >= 0.32
+  ) {
     st.dropArmed = true;
+    st.dropArmedSec = 0;
   }
   const predictedEnergy =
     lookaheadValid && lookahead
@@ -340,6 +347,7 @@ export function updateDancer(rt: AudioVisualizerRuntime): boolean {
 
       if (dropArrived) {
         st.dropArmed = false;
+        st.dropArmedSec = 0;
         const dropPace = getSongPace(
           st.beatPeriodSec,
           Math.max(predictedEnergy, lookahead!.currentEnergy),
@@ -352,6 +360,10 @@ export function updateDancer(rt: AudioVisualizerRuntime): boolean {
           st.spinRemaining = Math.PI * 2;
         }
       } else {
+        if (st.dropArmed && lookaheadValid && lookahead && lookahead.dropDelta <= 0.02) {
+          st.dropArmed = false;
+          st.dropArmedSec = 0;
+        }
         if (activeMoveDef.spinEvery > 0 && st.beatCount % activeMoveDef.spinEvery === 0 && st.spinRemaining <= 0.05) {
           st.spinRemaining = Math.PI * 2;
         }
@@ -364,6 +376,12 @@ export function updateDancer(rt: AudioVisualizerRuntime): boolean {
     }
   } else {
     st.beatPulse *= Math.exp(-7 * elapsed);
+  }
+
+  // Disarm passed drops during beatless passages where crisp-beat else branch does not run
+  if (st.dropArmed && mus.beatConfidence < 0.35 && lookaheadValid && lookahead && lookahead.dropDelta <= 0.02) {
+    st.dropArmed = false;
+    st.dropArmedSec = 0;
   }
 
   if (st.currentSection === 'main' && (receiving || st.energy >= 0.01)) {
@@ -538,7 +556,7 @@ export function resetDancer(): void {
   st.transitionProgress = 1; st.sectionClockSec = 0;
   st.lastSeenTrackKey = ''; st.outroSpinTriggered = false;
   st.profileLoadedKey = ''; st.activeProfile = null;
-  st.profileBpmLocked = false; st.dropArmed = false; st.lastTrackPosSec = 0;
+  st.profileBpmLocked = false; st.dropArmed = false; st.dropArmedSec = 0; st.lastTrackPosSec = 0;
   resetProfileRecorder();
   st.songClockSec = 0; st.lastBeatTimeSec = -1; st.beatPeriodSec = 0.5; st.prevCandidateIbi = 0;
 }

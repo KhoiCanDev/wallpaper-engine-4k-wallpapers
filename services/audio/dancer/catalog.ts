@@ -114,7 +114,8 @@ export function getSongPace(
     return swellEnergy >= 0.44 ? 'lyrical' : 'chill';
   }
   const bpm = 60 / Math.max(0.25, beatPeriodSec);
-  if (songAvgEnergy < 0.26 || (beatCount >= 3 && bpm < 94 && songAvgEnergy < 0.46)) {
+  const slowEnergyFloor = legato < 0.45 && beatCount >= 4 && bpm >= 112 ? 0.18 : 0.26;
+  if (songAvgEnergy < slowEnergyFloor || (beatCount >= 3 && bpm < 94 && songAvgEnergy < 0.46)) {
     return 'slow';
   }
   if (songAvgEnergy >= 0.48 || (beatCount >= 3 && bpm >= 126 && songAvgEnergy >= 0.34)) {

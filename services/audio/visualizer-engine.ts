@@ -1,4 +1,4 @@
-import { getMediaTimelineSnapshot } from '../lyrics-service';
+import { getLyricPhraseSnapshot, getMediaTimelineSnapshot } from '../lyrics-service';
 import { visualizerTheme } from './visualizer-theme';
 import type { AudioVisualizerModeRenderer, AudioVisualizerRuntime, AudioVisualizerState } from './visualizer-types';
 
@@ -10,7 +10,8 @@ export interface VisualizerEngine {
   resizeCanvas(): void;
   clearCanvas(): void;
   startLoop(): void;
-  stopLoop(): void;
+  stopLoop(keepWakeup?: boolean): void;
+  cancelWakeup(): void;
   markChanged(): void;
   isRunning(): boolean;
   setAudioArray(audioArray: number[]): void;
@@ -35,16 +36,42 @@ export function createVisualizerEngine(modes: Record<string, AudioVisualizerMode
   let audioAge = AUDIO_STALE_SEC;
   let changed = true;
   let rafId: number | null = null;
+  let idleWakeTimer: number | null = null;
   let last = performance.now() / 1000;
   let lastDraw = last;
   let fpsThreshold = 0;
+
+  function cancelWakeup(): void {
+    if (idleWakeTimer !== null) {
+      clearTimeout(idleWakeTimer);
+      idleWakeTimer = null;
+    }
+    rt.wakeupPending = false;
+  }
+
+  function scheduleWakeup(delayMs: number): void {
+    if (state.mode === 'off' || state.paused) return;
+    if (typeof window === 'undefined' || typeof window.setTimeout !== 'function') return;
+    cancelWakeup();
+    rt.wakeupPending = true;
+    idleWakeTimer = window.setTimeout(() => {
+      idleWakeTimer = null;
+      rt.wakeupPending = false;
+      if (state.mode === 'off' || state.paused) return;
+      changed = true;
+      startLoop();
+    }, Math.max(50, Math.round(delayMs)));
+  }
 
   // Single pre-allocated runtime context passed to visualizer modes each frame
   const rt: AudioVisualizerRuntime = {
     canvas: null as unknown as HTMLCanvasElement, ctx: null as unknown as CanvasRenderingContext2D,
     state, theme: visualizerTheme, levels, monoLevels,
-    bassLevel: 0, maxHeight: 0, bottomOffset: 0, dt: 0, elapsed: 0, receiving: false,
-    trackPlaying: false, trackHasTimeline: false, trackPosSec: 0, trackDurSec: 0, trackKey: ''
+    bassLevel: 0, rawRms: 0, maxHeight: 0, bottomOffset: 0, dt: 0, elapsed: 0, receiving: false,
+    trackPlaying: false, trackHasTimeline: false, trackPosSec: 0, trackDurSec: 0, trackKey: '',
+    hasSyncedPhrases: false, lyricPhraseIndex: -1, lyricInstrumentalGap: false,
+    wakeupPending: false,
+    requestWakeup: scheduleWakeup
   };
 
   function resizeCanvas(): void {
@@ -61,7 +88,8 @@ export function createVisualizerEngine(modes: Record<string, AudioVisualizerMode
     if (ctx && canvas) ctx.clearRect(0, 0, canvas.width, canvas.height);
   }
 
-  function stopLoop(): void {
+  function stopLoop(keepWakeup = false): void {
+    if (!keepWakeup) cancelWakeup();
     if (rafId === null) return;
     if (typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
       window.cancelAnimationFrame(rafId);
@@ -70,6 +98,7 @@ export function createVisualizerEngine(modes: Record<string, AudioVisualizerMode
   }
 
   function startLoop(): void {
+    cancelWakeup();
     if (rafId !== null || state.mode === 'off' || state.paused || !canvas || !ctx) return;
     if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') return;
     last = performance.now() / 1000;
@@ -98,7 +127,15 @@ export function createVisualizerEngine(modes: Record<string, AudioVisualizerMode
     const receiving = audioAge < AUDIO_STALE_SEC;
 
     let maxVal = 0;
-    if (receiving) for (let i = 0; i < 128; i++) if (audioData[i] > maxVal) maxVal = audioData[i];
+    let rawSqSum = 0;
+    if (receiving) {
+      for (let i = 0; i < 128; i++) {
+        const v = Math.max(0, audioData[i] || 0);
+        if (v > maxVal) maxVal = v;
+        rawSqSum += v * v;
+      }
+    }
+    rt.rawRms = receiving ? Math.min(1, Math.sqrt(rawSqSum / 128) * state.sensitivity) : 0;
     peak = Math.max(maxVal, peak * Math.exp(-PEAK_DECAY * elapsed), MIN_PEAK);
 
     const rise = 1 - Math.exp(-RISE_SPEED * elapsed);
@@ -128,11 +165,15 @@ export function createVisualizerEngine(modes: Record<string, AudioVisualizerMode
     const snap = getMediaTimelineSnapshot();
     rt.trackPlaying = snap.playing; rt.trackHasTimeline = snap.hasTimeline;
     rt.trackPosSec = snap.positionSec; rt.trackDurSec = snap.durationSec; rt.trackKey = snap.trackKey;
+    const phraseSnap = getLyricPhraseSnapshot();
+    rt.hasSyncedPhrases = phraseSnap.hasSyncedPhrases;
+    rt.lyricPhraseIndex = phraseSnap.phraseIndex;
+    rt.lyricInstrumentalGap = phraseSnap.isInstrumentalGap;
 
     const modeImpl = modes[state.mode];
     if (modeImpl?.update?.(rt)) changed = true;
     if (visualizerTheme.updateRandomColorTransition(rt)) changed = true;
-    if (!changed) { if (!receiving) stopLoop(); return; }
+    if (!changed) { if (!receiving) stopLoop(true); return; }
     changed = false;
 
     clearCanvas();
@@ -178,7 +219,7 @@ export function createVisualizerEngine(modes: Record<string, AudioVisualizerMode
   }
 
   return {
-    state, getCanvas: () => canvas, resizeCanvas, clearCanvas, startLoop, stopLoop,
+    state, getCanvas: () => canvas, resizeCanvas, clearCanvas, startLoop, stopLoop, cancelWakeup,
     markChanged: () => { changed = true; },
     isRunning: () => rafId !== null,
     setAudioArray: (audioArray: number[]) => { audioData = audioArray; audioAge = 0; },

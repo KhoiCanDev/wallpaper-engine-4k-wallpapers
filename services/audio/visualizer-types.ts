@@ -68,6 +68,7 @@ export interface AudioVisualizerRuntime {
   levels: number[];
   monoLevels: number[];
   bassLevel: number;
+  rawRms?: number;
   maxHeight: number;
   bottomOffset: number;
   dt: number;
@@ -80,6 +81,11 @@ export interface AudioVisualizerRuntime {
   trackPosSec: number;
   trackDurSec: number;
   trackKey: string;
+  hasSyncedPhrases?: boolean;
+  lyricPhraseIndex?: number;
+  lyricInstrumentalGap?: boolean;
+  wakeupPending?: boolean;
+  requestWakeup?(delayMs: number): void;
 }
 
 export interface AudioVisualizerModeRenderer {

@@ -4,7 +4,8 @@
   "description": "4K Bing & Windows Spotlight wallpaper with curated quotes, clock, weather/countdown, and audio visualizer for Wallpaper Engine",
   "main": "script.ts",
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.scrapers.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.scrapers.json && tsc -p tsconfig.tests.json",
+    "test": "node scripts/run-tests.js",
     "build": "node build.js",
     "enrich": "node scripts/run-enrich.js"
   },

@@ -187,7 +187,7 @@ test('cached profile drop lookahead disarms when entering a beatless legato pass
     // At trackPosSec = 6.0s, lookahead sees dropDelta ≈ 0.222 > 0.18 and arms dropArmed while legato < 0.5
     const buckets = '8'.repeat(15) + 'a'.repeat(225);
     store.set(
-      'we4kw.dancerProfiles.v1',
+      'we4kw.dancerProfiles.v2',
       JSON.stringify([
         { k: 'percussive-to-legato', d: 120, b: 128, e: 0.35, p: 0.72, g: buckets }
       ])
@@ -256,7 +256,7 @@ test('cached step-drop profile preserves dropArmed across drumless pre-drop brea
     // Low ('8' ≈ 0.127) through 7.5s, then high ('z' ≈ 0.968) step drop from 7.5s onward
     const buckets = '8'.repeat(15) + 'z'.repeat(225);
     store.set(
-      'we4kw.dancerProfiles.v1',
+      'we4kw.dancerProfiles.v2',
       JSON.stringify([
         { k: 'percussive-step-drop', d: 120, b: 128, e: 0.35, p: 0.72, g: buckets }
       ])

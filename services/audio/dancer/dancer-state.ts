@@ -11,6 +11,7 @@ import {
 } from './catalog';
 import {
   createMusicalityState,
+  getLegatoCurve,
   isCrispBeatOnset,
   registerMusicalityBeat,
   resetMusicalityState,
@@ -41,10 +42,10 @@ const MAX_VOCAL_HOLD_SEC = 9.0;
 const mus = createMusicalityState();
 
 const st = {
-  groovePhase: 0, energy: 0, songAvgEnergy: 0.25, prevBass: 0, bassAvg: 0,
+  groovePhase: 0, energy: 0, songAvgEnergy: 0.25, bassAvg: 0,
   beatPulse: 0, beatCooldown: 0, beatCount: 0, beatsUntilSwitch: 8,
   phrasesUntilSwitch: 1, lastPhraseIndex: -1, lastPhraseWasGap: true, moveHoldSec: 0,
-  timeUntilSwitchSec: 9.0, activeMovePace: 'chill' as SongPace, lyricalTurnUsed: false,
+  timeUntilSwitchSec: 9.0, lyricalTurnUsed: false,
   moveIndex: 50, idleActive: false,
   idleMoveActive: false, idleMoveIndex: -1, idleMoveElapsed: 0, idleMoveDuration: 0, idleDir: 1, idleWakeAtMs: 0,
   songClockSec: 0, lastBeatTimeSec: -1, beatPeriodSec: 0.5, prevCandidateIbi: 0,
@@ -81,7 +82,6 @@ function stopIdleMove(): void {
 
 function switchToNextDanceMove(pace: SongPace): void {
   st.moveIndex = drawNextMove(pace, st.moveIndex, mus.legato);
-  st.activeMovePace = pace;
   st.beatsUntilSwitch = pickMoveBeatQuota(st.moveIndex, pace);
   st.phrasesUntilSwitch = pickMovePhraseQuota(st.moveIndex);
   st.timeUntilSwitchSec = randomTimePhraseSec();
@@ -135,7 +135,7 @@ function updateBeatPredictor(beatTimeSec: number): boolean {
   }
 
   const nearestBeat = Math.round(st.groovePhase / Math.PI) * Math.PI;
-  st.groovePhase += (nearestBeat - st.groovePhase) * (0.45 * (1 - mus.legato * 0.6));
+  st.groovePhase += (nearestBeat - st.groovePhase) * (0.45 * (1 - getLegatoCurve(mus.legato) * 0.6));
   return matched;
 }
 
@@ -160,8 +160,10 @@ export function updateDancer(rt: AudioVisualizerRuntime): boolean {
     st.dropArmed = false;
     st.dropArmedSec = 0;
     resetMusicalityState(mus);
+    st.beatPeriodSec = 0.5;
+    st.lastBeatTimeSec = -1;
+    st.prevCandidateIbi = 0;
     st.moveIndex = 50;
-    st.activeMovePace = 'chill';
     shuffleMoveDeck(50);
     st.songAvgEnergy = 0.25;
     st.beatCount = 0;
@@ -195,7 +197,8 @@ export function updateDancer(rt: AudioVisualizerRuntime): boolean {
           st.songAvgEnergy,
           3,
           mus.legato,
-          mus.swellEnergy
+          mus.swellEnergy,
+          mus.highOnsetAvg
         );
         switchToNextDanceMove(initPace);
       }
@@ -223,9 +226,6 @@ export function updateDancer(rt: AudioVisualizerRuntime): boolean {
   const targetEnergy = receiving ? Math.min(1, bassLevel * 0.72 + midEnergy * 0.28) : 0;
   st.energy += (targetEnergy - st.energy) * (1 - Math.exp(-(targetEnergy > st.energy ? 36 : 9) * elapsed));
   st.bassAvg += ((receiving ? bassLevel : 0) - st.bassAvg) * (1 - Math.exp(-3.5 * elapsed));
-  const bassRise = bassLevel - st.prevBass;
-  const posBassFlux = Math.max(0, bassRise);
-  st.prevBass = bassLevel;
   updateMusicalityFrame(
     mus,
     receiving,
@@ -233,9 +233,10 @@ export function updateDancer(rt: AudioVisualizerRuntime): boolean {
     bassLevel,
     midEnergy,
     highEnergy,
-    posBassFlux,
     st.beatPeriodSec,
-    elapsed
+    elapsed,
+    rt.linearBass,
+    rt.linearHigh
   );
   if (receiving) {
     st.songAvgEnergy += (targetEnergy - st.songAvgEnergy) * (1 - Math.exp(-0.8 * elapsed));
@@ -281,7 +282,14 @@ export function updateDancer(rt: AudioVisualizerRuntime): boolean {
   }
 
   const paceBeatsNow = st.profileBpmLocked ? Math.max(st.beatCount, 3) : st.beatCount;
-  const currentPace = getSongPace(mus.effectivePeriodSec, predictedEnergy, paceBeatsNow, mus.legato, predictedSwell);
+  const currentPace = getSongPace(
+    mus.effectivePeriodSec,
+    predictedEnergy,
+    paceBeatsNow,
+    mus.legato,
+    predictedSwell,
+    mus.highOnsetAvg
+  );
 
   // Sync move switches to 1-2 vocal phrases when synced lyrics are active
   const usePhraseSync = Boolean(rt.hasSyncedPhrases && rt.trackPlaying && rt.trackHasTimeline);
@@ -326,14 +334,14 @@ export function updateDancer(rt: AudioVisualizerRuntime): boolean {
 
   if (st.beatCooldown > 0) st.beatCooldown = Math.max(0, st.beatCooldown - elapsed);
 
-  if (receiving && st.beatCooldown <= 0 && isCrispBeatOnset(bassLevel, st.bassAvg, bassRise, elapsed)) {
+  if (receiving && st.beatCooldown <= 0 && isCrispBeatOnset(mus)) {
     st.beatPulse = 1;
     st.beatCooldown = 0.22;
     st.beatCount++;
     const matched = updateBeatPredictor(st.songClockSec);
     registerMusicalityBeat(mus, matched);
     if (rt.trackPlaying && rt.trackHasTimeline && rt.trackDurSec > 15 && incomingTrackKey) {
-      recordTrackBeat(rt.trackPosSec);
+      recordTrackBeat(rt.trackPosSec, mus.percussiveness);
     }
     if (st.currentSection === 'main') {
       if (st.beatsUntilSwitch > 0) st.beatsUntilSwitch--;
@@ -353,7 +361,8 @@ export function updateDancer(rt: AudioVisualizerRuntime): boolean {
           Math.max(predictedEnergy, lookahead!.currentEnergy),
           Math.max(st.beatCount, 3),
           mus.legato,
-          predictedSwell
+          predictedSwell,
+          mus.highOnsetAvg
         );
         switchToNextDanceMove(dropPace);
         if ((MOVES[st.moveIndex]?.spinEvery > 0 || lookahead!.currentEnergy >= 0.5) && st.spinRemaining <= 0.05) {
@@ -389,7 +398,7 @@ export function updateDancer(rt: AudioVisualizerRuntime): boolean {
 
     // Promptly cross-switch when musicality crosses incompatible mood boundaries (crescendo or beat drop)
     if (!isMoveAllowedForPace(st.moveIndex, currentPace, mus.legato)) {
-      const minHold = currentPace === 'medium' || currentPace === 'fast' ? 1.5 : 2.4;
+      const minHold = currentPace === 'medium' || currentPace === 'fast' ? 1.1 : 2.2;
       if (st.moveHoldSec >= minHold && !st.dropArmed) {
         switchToNextDanceMove(currentPace);
       }
@@ -410,8 +419,10 @@ export function updateDancer(rt: AudioVisualizerRuntime): boolean {
     }
   }
 
+  const lc = getLegatoCurve(mus.legato);
+
   if (st.spinRemaining > 0.001) {
-    const spinRate = 10.5 - mus.legato * 6.9;
+    const spinRate = 10.5 - lc * 6.9;
     const spinStep = Math.min(st.spinRemaining, elapsed * spinRate);
     st.spinAngle += spinStep;
     st.spinRemaining -= spinStep;
@@ -447,7 +458,7 @@ export function updateDancer(rt: AudioVisualizerRuntime): boolean {
 
   let alpha = 1;
   if (st.transitionProgress < 1) {
-    const transDurSec = BASE_TRANSITION_SEC + mus.legato * 0.7;
+    const transDurSec = BASE_TRANSITION_SEC + lc * 0.7;
     st.transitionProgress = Math.min(1, st.transitionProgress + elapsed / transDurSec);
     const rawT = st.transitionProgress;
     alpha = rawT * rawT * (3 - 2 * rawT);
@@ -457,7 +468,8 @@ export function updateDancer(rt: AudioVisualizerRuntime): boolean {
     predictedEnergy,
     st.profileBpmLocked ? Math.max(st.beatCount, 3) : st.beatCount,
     mus.legato,
-    predictedSwell
+    predictedSwell,
+    mus.highOnsetAvg
   );
   solveBlendedTargetPose(
     st.energy, midEnergy, highEnergy, st.prevSection, st.prevMoveIndex, st.currentSection, st.moveIndex,
@@ -482,7 +494,7 @@ export function updateDancer(rt: AudioVisualizerRuntime): boolean {
   const targetStageZ = st.energy > 0.01 && isTravelingMove ? Math.sin(st.groovePhase * 0.25) * 0.1 : 0;
   st.stageZ += (targetStageZ - st.stageZ) * (1 - Math.exp(-3 * elapsed));
 
-  const poseRate = st.currentSection === 'outro_bow' ? 8 : 26 - mus.legato * 18.5;
+  const poseRate = st.currentSection === 'outro_bow' ? 8 : 26 - lc * 18.5;
   const poseBlend = 1 - Math.exp(-poseRate * elapsed);
   let maxDelta =
     Math.abs(st.stageVel) * elapsed +
@@ -533,12 +545,12 @@ export function updateDancer(rt: AudioVisualizerRuntime): boolean {
 export function resetDancer(): void {
   poseCurrent.fill(0); poseTargetBuf.fill(0); posePrevBuf.fill(0);
   resetMusicalityState(mus);
-  st.groovePhase = 0; st.energy = 0; st.songAvgEnergy = 0.25; st.prevBass = 0; st.bassAvg = 0;
+  st.groovePhase = 0; st.energy = 0; st.songAvgEnergy = 0.25; st.bassAvg = 0;
   st.beatPulse = 0; st.beatCooldown = 0; st.beatCount = 0;
   st.beatsUntilSwitch = pickMoveBeatQuota(50, 'chill');
   st.phrasesUntilSwitch = pickMovePhraseQuota(50);
   st.timeUntilSwitchSec = randomTimePhraseSec();
-  st.activeMovePace = 'chill'; st.lyricalTurnUsed = false;
+  st.lyricalTurnUsed = false;
   st.lastPhraseIndex = -1; st.lastPhraseWasGap = true; st.moveHoldSec = 0;
   st.moveIndex = 50;
   shuffleMoveDeck(50);

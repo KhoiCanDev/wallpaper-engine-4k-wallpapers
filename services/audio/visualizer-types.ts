@@ -69,6 +69,8 @@ export interface AudioVisualizerRuntime {
   monoLevels: number[];
   bassLevel: number;
   rawRms?: number;
+  linearBass?: number;
+  linearHigh?: number;
   maxHeight: number;
   bottomOffset: number;
   dt: number;

@@ -1,4 +1,5 @@
-const STORAGE_KEY_PROFILES = 'we4kw.dancerProfiles.v1';
+const LEGACY_STORAGE_KEY_PROFILES = 'we4kw.dancerProfiles.v1';
+const STORAGE_KEY_PROFILES = 'we4kw.dancerProfiles.v2';
 const MAX_STORED_PROFILES = 60;
 const BUCKET_SEC = 0.5;
 const MAX_BUCKETS = 2400; // 20 minutes at 0.5s resolution
@@ -317,13 +318,13 @@ export function recordTrackEnergyFrame(
 }
 
 /** Record a beat timestamp in song time to accumulate the global BPM histogram. */
-export function recordTrackBeat(trackPosSec: number): void {
+export function recordTrackBeat(trackPosSec: number, percussiveness = 0.6): void {
   if (!recTrackKey) return;
   if (recLastBeatSec >= 0) {
     let ibi = trackPosSec - recLastBeatSec;
     if (ibi >= 0.22 && ibi <= 1.6) {
       while (ibi < 0.3333) ibi *= 2;
-      while (ibi > 1.3636) ibi *= 0.5;
+      while (ibi > 1.3636 || (ibi > 0.857 && percussiveness >= 0.55)) ibi *= 0.5;
       const bpm = Math.round(clampVal(60 / ibi, MIN_BPM, MAX_BPM));
       const idx = bpm - MIN_BPM;
       ibiHist[idx] += 2;
@@ -371,4 +372,12 @@ export function sampleProfileLookahead(profile: SongProfile | null, posSec: numb
   lookaheadOut.lookaheadEnergy = ahead;
   lookaheadOut.dropDelta = ahead - cur;
   return lookaheadOut;
+}
+
+try {
+  if (typeof localStorage !== 'undefined') {
+    localStorage.removeItem(LEGACY_STORAGE_KEY_PROFILES);
+  }
+} catch {
+  // Ignore storage access errors
 }

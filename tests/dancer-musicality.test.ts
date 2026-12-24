@@ -21,14 +21,11 @@ import {
 test('quiet solo piano stays in low swellEnergy, high legato, and slow breathing cadence', () => {
   const m = createMusicalityState();
   const dt = 1 / 30;
-  let prevBass = 0.08;
   for (let i = 0; i < 180; i++) {
     const bass = 0.08 + Math.sin(i * 0.08) * 0.02;
     const mid = 0.22 + Math.sin(i * 0.11) * 0.04;
     const high = 0.09 + Math.cos(i * 0.09) * 0.02;
-    const posBassFlux = Math.max(0, bass - prevBass);
-    prevBass = bass;
-    updateMusicalityFrame(m, true, 0.014, bass, mid, high, posBassFlux, 0.5, dt);
+    updateMusicalityFrame(m, true, 0.014, bass, mid, high, 0.5, dt);
   }
   assert.ok(m.legato > 0.75, `expected high legato > 0.75, got ${m.legato}`);
   assert.ok(m.swellEnergy < 0.35, `expected intimate swellEnergy < 0.35, got ${m.swellEnergy}`);
@@ -41,8 +38,6 @@ test('quiet solo piano stays in low swellEnergy, high legato, and slow breathing
 test('orchestral crescendo reaches high swellEnergy without triggering false drum beats', () => {
   const m = createMusicalityState();
   const dt = 1 / 30;
-  let prevBass = 0.1;
-  let bassAvg = 0.1;
   let falseBeats = 0;
 
   for (let i = 0; i < 150; i++) {
@@ -50,14 +45,10 @@ test('orchestral crescendo reaches high swellEnergy without triggering false dru
     const bass = 0.1 + progress * 0.55;
     const mid = 0.2 + progress * 0.58;
     const high = 0.12 + progress * 0.42;
-    const bassRise = bass - prevBass;
-    prevBass = bass;
-    bassAvg += (bass - bassAvg) * (1 - Math.exp(-3.5 * dt));
-
-    if (isCrispBeatOnset(bass, bassAvg, bassRise, dt)) {
+    updateMusicalityFrame(m, true, 0.02 + progress * 0.18, bass, mid, high, 0.5, dt);
+    if (isCrispBeatOnset(m)) {
       falseBeats++;
     }
-    updateMusicalityFrame(m, true, 0.02 + progress * 0.18, bass, mid, high, Math.max(0, bassRise), 0.5, dt);
   }
 
   assert.equal(falseBeats, 0, 'smooth cello/brass swell must not trigger crisp drum beats');
@@ -72,23 +63,23 @@ test('crisp periodic drum beats lower legato quickly for upbeat hip-hop', () => 
   const dt = 1 / 30;
   const beatFrames = 14; // ~0.467s (128.5 BPM)
   let prevBass = 0.1;
-  let bassAvg = 0.15;
   let beatsDetected = 0;
+  let cooldown = 0;
 
   for (let i = 0; i < 120; i++) {
     const inKick = i % beatFrames === 0;
     const bass = inKick ? 0.72 : Math.max(0.1, prevBass * 0.72);
     const mid = inKick ? 0.48 : 0.28;
     const high = i % 7 === 0 ? 0.42 : 0.18;
-    const bassRise = bass - prevBass;
     prevBass = bass;
-    bassAvg += (bass - bassAvg) * (1 - Math.exp(-3.5 * dt));
+    if (cooldown > 0) cooldown = Math.max(0, cooldown - dt);
 
-    if (isCrispBeatOnset(bass, bassAvg, bassRise, dt)) {
+    updateMusicalityFrame(m, true, 0.12, bass, mid, high, 0.468, dt);
+    if (cooldown <= 0 && isCrispBeatOnset(m)) {
+      cooldown = 0.22;
       beatsDetected++;
       registerMusicalityBeat(m, beatsDetected > 1);
     }
-    updateMusicalityFrame(m, true, 0.12, bass, mid, high, Math.max(0, bassRise), 0.468, dt);
   }
 
   assert.ok(beatsDetected >= 7, `expected >= 7 crisp beats, got ${beatsDetected}`);
@@ -119,7 +110,7 @@ test('song-profile preserves slow 64 BPM ballad tempo, stores percussiveness, an
       recordTrackEnergyFrame(t, 0.48, 0.25, 0.18);
     }
     for (let b = 1; b < 18; b++) {
-      recordTrackBeat(b * 0.9375);
+      recordTrackBeat(b * 0.9375, 0.18);
     }
     flushTrackRecording();
 
@@ -137,7 +128,7 @@ test('song-profile preserves slow 64 BPM ballad tempo, stores percussiveness, an
 
     // Legacy record without 'p' field parses with percussiveness === null
     store.set(
-      'we4kw.dancerProfiles.v1',
+      'we4kw.dancerProfiles.v2',
       JSON.stringify([{ k: 'legacy-track', d: 180, b: 120, e: 0.4, g: 'UUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUU' }])
     );
     const legacy = getCachedSongProfile('legacy-track');

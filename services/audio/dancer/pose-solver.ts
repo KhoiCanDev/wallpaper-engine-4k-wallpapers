@@ -1,4 +1,5 @@
 import { MOVES } from './catalog';
+import { getLegatoCurve } from './musicality';
 import { applyChillMove } from './moves-chill';
 import { applyDiscoMove } from './moves-disco';
 import { applyFloorBreakMove } from './moves-floorbreak';
@@ -168,8 +169,9 @@ export function computeTargetPose(
   }
 
   const c2 = Math.cos(groovePhase * 2);
-  const legatoBounceScale = 1 - legato * 0.82;
-  const legatoHopScale = 1 - legato * 0.95;
+  const lc = getLegatoCurve(legato);
+  const legatoBounceScale = 1 - lc * 0.82;
+  const legatoHopScale = 1 - lc * 0.95;
   const bounce =
     ((0.025 + activeEnergy * 0.06) * (0.5 + 0.5 * c2) + beatPulse * 0.035) *
     (pace === 'slow' ? 0.65 : 1) *

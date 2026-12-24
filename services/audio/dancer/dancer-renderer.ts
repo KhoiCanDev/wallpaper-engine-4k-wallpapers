@@ -1,6 +1,7 @@
 import type { AudioVisualizerRuntime } from '../visualizer-types';
 import { PART_COUNT, jx, jz, partDepth, partOrder, projectSkeleton25D, sScale, sx, sy } from './dancer-geometry';
 import { getBeatPulse, getEnergy, getLegato, getStageX, getStageZ, getSwellEnergy } from './dancer-state';
+import { getLegatoCurve } from './musicality';
 import { clamp, poseCurrent } from './pose';
 
 function rgbStr(r: number, g: number, b: number, mult: number, lift = 0, floor = 0): string {
@@ -690,10 +691,10 @@ export function drawDancer(rt: AudioVisualizerRuntime): void {
   const floorScale = projectSkeleton25D(H, anchorX, anchorZ, baselineY);
   const pelX = jx[0];
   const energy = getEnergy();
-  const legato = getLegato();
+  const lc = getLegatoCurve(getLegato());
   const swellEnergy = getSwellEnergy();
-  const beatPulse = getBeatPulse() * (1 - legato * 0.75);
-  const auraEnergy = energy * (1 - legato * 0.45) + swellEnergy * (legato * 0.65);
+  const beatPulse = getBeatPulse() * (1 - lc * 0.75);
+  const auraEnergy = Math.min(1, energy * (1 - lc * 0.45) + swellEnergy * (lc * 0.65));
 
   drawStageEffects(
     ctx,

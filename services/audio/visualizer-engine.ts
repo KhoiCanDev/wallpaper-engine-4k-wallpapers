@@ -67,7 +67,7 @@ export function createVisualizerEngine(modes: Record<string, AudioVisualizerMode
   const rt: AudioVisualizerRuntime = {
     canvas: null as unknown as HTMLCanvasElement, ctx: null as unknown as CanvasRenderingContext2D,
     state, theme: visualizerTheme, levels, monoLevels,
-    bassLevel: 0, rawRms: 0, maxHeight: 0, bottomOffset: 0, dt: 0, elapsed: 0, receiving: false,
+    bassLevel: 0, rawRms: 0, linearBass: 0, linearHigh: 0, maxHeight: 0, bottomOffset: 0, dt: 0, elapsed: 0, receiving: false,
     trackPlaying: false, trackHasTimeline: false, trackPosSec: 0, trackDurSec: 0, trackKey: '',
     hasSyncedPhrases: false, lyricPhraseIndex: -1, lyricInstrumentalGap: false,
     wakeupPending: false,
@@ -145,8 +145,14 @@ export function createVisualizerEngine(modes: Record<string, AudioVisualizerMode
     const availableHeight = Math.max(20, canvas.height - bottomOffset);
     const maxHeight = Math.min(availableHeight, Math.max(20, Math.round(canvas.height * (state.heightPct / 100))));
 
+    let linBassSum = 0;
+    let linHighSum = 0;
     for (let i = 0; i < 128; i++) {
       const sample = receiving ? Math.max(0, audioData[i] || 0) : 0;
+      const lin = receiving ? Math.min(1, (sample / peak) * state.sensitivity) : 0;
+      const bin = i & 63;
+      if (bin < 8) linBassSum += lin;
+      else if (bin >= 12 && bin < 56) linHighSum += lin;
       const target = receiving ? Math.min(Math.sqrt(sample / peak) * state.sensitivity, 1) : 0;
       const diff = target - levels[i];
       if (Math.abs(diff) * maxHeight < 0.5) {
@@ -156,6 +162,8 @@ export function createVisualizerEngine(modes: Record<string, AudioVisualizerMode
         changed = true;
       }
     }
+    rt.linearBass = linBassSum / 16;
+    rt.linearHigh = linHighSum / 88;
 
     for (let i = 0; i < 64; i++) monoLevels[i] = (levels[i] + levels[i + 64]) * 0.5;
     let bassSum = 0;

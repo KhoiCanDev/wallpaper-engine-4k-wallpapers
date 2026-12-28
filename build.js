@@ -7,6 +7,26 @@ const distDir = path.join(__dirname, 'dist');
 const fontsSrcDir = path.join(__dirname, 'fonts');
 const fontsDistDir = path.join(distDir, 'fonts');
 const quotesJsonPath = path.join(__dirname, 'catalogs/quotes-catalog.json');
+const onThisDayJsonPath = path.join(__dirname, 'catalogs/on-this-day-catalog.json');
+
+function loadOnThisDayCatalog(filePath) {
+  if (!fs.existsSync(filePath)) {
+    return {};
+  }
+  const raw = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return {};
+  }
+  const out = {};
+  for (const [key, list] of Object.entries(raw)) {
+    if (!/^\d{2}-\d{2}$/.test(key) || !Array.isArray(list)) continue;
+    const valid = list
+      .filter((it) => it && typeof it.year === 'number' && Number.isFinite(it.year) && typeof it.text === 'string' && it.text.trim())
+      .map((it) => ({ year: Math.trunc(it.year), text: it.text.trim() }));
+    if (valid.length > 0) out[key] = valid;
+  }
+  return out;
+}
 
 function loadRuntimeCatalog(filePath, mapEntry) {
   if (!fs.existsSync(filePath)) {
@@ -36,6 +56,16 @@ async function build() {
     `Loaded quotes catalog: ${quotesPool.length} quotes (${quotesPoolGz.length} base64 gzip bytes).`
   );
 
+  const onThisDayMap = loadOnThisDayCatalog(onThisDayJsonPath);
+  const onThisDayCount = Object.keys(onThisDayMap).length;
+  const onThisDayPoolGz =
+    onThisDayCount > 0
+      ? zlib.gzipSync(Buffer.from(JSON.stringify(onThisDayMap), 'utf8'), { level: 9 }).toString('base64')
+      : '';
+  console.log(
+    `Loaded On This Day catalog: ${onThisDayCount} dates (${onThisDayPoolGz.length} base64 gzip bytes).`
+  );
+
   // 1. Recreate dist directory
   if (fs.existsSync(distDir)) {
     fs.rmSync(distDir, { recursive: true, force: true });
@@ -53,7 +83,9 @@ async function build() {
     legalComments: 'none',
     outfile: path.join(distDir, 'bundle.js'),
     banner: {
-      js: `const GOODREADS_QUOTES_POOL_GZ = ${JSON.stringify(quotesPoolGz)};`
+      js:
+        `const GOODREADS_QUOTES_POOL_GZ = ${JSON.stringify(quotesPoolGz)};` +
+        `const ON_THIS_DAY_POOL_GZ = ${JSON.stringify(onThisDayPoolGz)};`
     }
   });
 

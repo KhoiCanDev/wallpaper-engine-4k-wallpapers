@@ -129,24 +129,27 @@ export async function generateText(): Promise<void> {
   try {
     if (getBottomLeftMode() === 'countdown') clearCountdownDisplay();
     AudioVisualizer.randomizeColor();
+    const startedMode = mainContentMode;
     const wallpaperPromise = updateWallpaper(generation, () => generation === renderGeneration);
 
-    if (mainContentMode === 'photostory') {
-      const resolvedWallpaper = await wallpaperPromise;
-      if (generation !== renderGeneration) return;
-      await renderMainContent(resolvedWallpaper);
-    } else if (isTypewriterContentMode(mainContentMode)) {
-      await Promise.all([wallpaperPromise, renderMainContent()]);
+    let resolvedWallpaper: WallpaperData;
+    if (startedMode === 'photostory') {
+      resolvedWallpaper = await wallpaperPromise;
+    } else if (isTypewriterContentMode(startedMode)) {
+      [resolvedWallpaper] = await Promise.all([wallpaperPromise, renderMainContent()]);
     } else {
       quoteGeneration++;
       cleanupTypedInstance();
       const typingEl = document.getElementById('typing');
-      if (typingEl && mainContentMode === 'none') {
+      if (typingEl && startedMode === 'none') {
         typingEl.innerHTML = '';
         typingEl.style.display = 'none';
       }
-      await wallpaperPromise;
+      resolvedWallpaper = await wallpaperPromise;
     }
+
+    if (generation !== renderGeneration) return;
+    if (mainContentMode === 'photostory') await renderMainContent(resolvedWallpaper);
 
     if (generation !== renderGeneration) return;
     scheduleNextRotation(getRotationTimeMs(), generateText);

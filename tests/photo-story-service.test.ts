@@ -73,14 +73,29 @@ test('buildPhotoStoryCard omits body on disambiguation or offline failure, and d
   const prevFetch = globalThis.fetch;
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: createFakeLocalStorage() });
 
-  let shouldFail = true;
+  let fetchCount = 0;
+  let mode: 'fail' | 'maxlag' | 'disambig' | 'ok' = 'fail';
   globalThis.fetch = (async () => {
-    if (shouldFail) throw new Error('Network offline');
+    fetchCount++;
+    if (mode === 'fail') throw new Error('Network offline');
+    if (mode === 'maxlag') {
+      return { ok: true, json: async () => ({ error: { code: 'maxlag', info: 'Lag' } }) };
+    }
+    if (mode === 'disambig') {
+      return {
+        ok: true,
+        json: async () => ({
+          query: {
+            pages: [{ pageid: 1, title: 'Mercury', index: 1, extract: 'Mercury may refer to: a planet or an element.' }]
+          }
+        })
+      };
+    }
     return {
       ok: true,
       json: async () => ({
         query: {
-          pages: [{ pageid: 1, title: 'Mercury', index: 1, extract: 'Mercury may refer to: a planet or an element.' }]
+          pages: [{ pageid: 2, title: 'Mercury Bay', index: 1, extract: 'Mercury Bay is a large bay in New Zealand.' }]
         }
       })
     };
@@ -99,21 +114,44 @@ test('buildPhotoStoryCard omits body on disambiguation or offline failure, and d
       headline: 'Mercury Bay, New Zealand',
       footer: '— © Photographer'
     });
+    assert.equal(fetchCount, 1);
 
-    // After coming back online, network failure wasn't cached; disambiguation omits body cleanly
-    shouldFail = false;
-    const disambigCard = await buildPhotoStoryCard(wp);
-    assert.deepEqual(disambigCard, {
+    // HTTP 200 MediaWiki API error payload (e.g. maxlag) omits body and must not be cached
+    mode = 'maxlag';
+    const maxlagCard = await buildPhotoStoryCard(wp);
+    assert.deepEqual(maxlagCard, {
       headline: 'Mercury Bay, New Zealand',
       footer: '— © Photographer'
     });
+    assert.equal(fetchCount, 2);
 
-    // Bundled preview wallpaper skips network completely
+    // Next call retries because maxlag was not cached
+    mode = 'ok';
+    const recoveredCard = await buildPhotoStoryCard(wp);
+    assert.deepEqual(recoveredCard, {
+      headline: 'Mercury Bay, New Zealand',
+      body: 'Mercury Bay is a large bay in New Zealand.',
+      footer: '— © Photographer'
+    });
+    assert.equal(fetchCount, 3);
+
+    // Disambiguation omits body cleanly on a separate key
+    mode = 'disambig';
+    const disambigCard = await buildPhotoStoryCard({ ...wp, title: 'Mercury' });
+    assert.deepEqual(disambigCard, {
+      headline: 'Mercury',
+      footer: '— © Photographer'
+    });
+    assert.equal(fetchCount, 4);
+
+    // Bundled preview wallpaper skips network completely (0 fetch calls)
+    const fetchesBeforeFallback = fetchCount;
     const fallbackCard = await buildPhotoStoryCard(FALLBACK_WALLPAPER);
     assert.deepEqual(fallbackCard, {
       headline: 'Curated 4K Landscape',
       footer: '— Bundled Offline Wallpaper'
     });
+    assert.equal(fetchCount, fetchesBeforeFallback);
   } finally {
     globalThis.fetch = prevFetch;
     Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: prevStorage });

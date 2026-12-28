@@ -21,6 +21,15 @@ test('cleanWikiPlainText strips IPA pronunciation parentheticals and collapses w
   assert.equal(cleanWikiPlainText(raw), 'Gwalior is a historic city in Madhya Pradesh.');
 });
 
+test('cleanWikiPlainText preserves benign typographic punctuation and strips pictured/depicted glosses', () => {
+  const raw =
+    'The temple (1920–1990 — “Art” and ‘Craft’, 1900−1910) hosts a monument (pictured) (depicted on stamps) (left pictured).';
+  assert.equal(
+    cleanWikiPlainText(raw),
+    'The temple (1920–1990 — “Art” and ‘Craft’, 1900−1910) hosts a monument.'
+  );
+});
+
 test('trimToWordLimit keeps complete sentences when sentence 1 fits within maxWords', () => {
   const text =
     'Yellowstone was established in 1872 as the first national park. ' +

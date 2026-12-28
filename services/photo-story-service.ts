@@ -19,6 +19,7 @@ interface MediaWikiSearchPage {
 }
 
 interface MediaWikiSearchResponse {
+  error?: unknown;
   query?: {
     pages?: MediaWikiSearchPage[] | Record<string, MediaWikiSearchPage>;
   };
@@ -98,6 +99,9 @@ async function resolveWikiBackstory(queryText: string): Promise<string> {
 
   try {
     const data = await fetchJsonWithTimeout<MediaWikiSearchResponse>(url, 5000);
+    if (data && typeof data === 'object' && 'error' in data) {
+      return '';
+    }
     const summary = extractTopWikiSummary(data);
     saveCachedStory(normalizedKey, summary);
     return summary;

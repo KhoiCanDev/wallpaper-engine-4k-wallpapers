@@ -14,9 +14,10 @@ export function escapeHtml(str: string): string {
 export function cleanWikiPlainText(text: string): string {
   return text
     .replace(
-      /\s*\((?:[^()]*?(?:pronounced|\/[^/]+\/|\[[^\]]+\]|[^\u0000-\u024F\u1E00-\u1EFF\s.,;:'"?!-]))[^()]*\)/gi,
+      /\s*\((?:[^()]*?(?:pronounced|\/[^/]+\/|\[[^\]]+\]|[^\u0000-\u024F\u1E00-\u1EFF\u2013\u2014\u2018\u2019\u201C\u201D\u2212\s.,;:'"?!-]))[^()]*\)/gi,
       ''
     )
+    .replace(/\s*\((?:[^()]*\b(?:pictured|depicted)\b[^()]*)\)/gi, '')
     .replace(/\s*\(\s*\)/g, '')
     .replace(/\s+/g, ' ')
     .replace(/\s+([.,;:?!])/g, '$1')

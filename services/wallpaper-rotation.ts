@@ -1,6 +1,7 @@
 import { clampElementPosition } from './drag-service';
 import {
-  FALLBACK_WALLPAPER, fetchRandomWallpaper, getCachedWallpaper, saveCachedWallpaper
+  FALLBACK_WALLPAPER, fetchRandomWallpaper, getCachedWallpaper, saveCachedWallpaper,
+  type WallpaperData
 } from './wallpaper-service';
 
 let rotationTimeMs = 10 * 60 * 1000;
@@ -11,6 +12,15 @@ let isWallpaperPaused = false;
 let lastCountdownText = '';
 let rotationTimeout: ReturnType<typeof setTimeout> | null = null;
 let countdownInterval: ReturnType<typeof setInterval> | null = null;
+let activeWallpaper: WallpaperData | null = null;
+
+/** Return the currently displayed wallpaper metadata, defaulting to cached or bundled fallback. */
+export function getActiveWallpaper(): WallpaperData {
+  if (!activeWallpaper) {
+    activeWallpaper = getCachedWallpaper() || FALLBACK_WALLPAPER;
+  }
+  return activeWallpaper;
+}
 
 export function setRotationTimeMs(ms: number): void { rotationTimeMs = ms; }
 export function getRotationTimeMs(): number { return rotationTimeMs; }
@@ -50,42 +60,48 @@ function preloadImage(url: string, timeoutMs = 15000): Promise<string> {
   });
 }
 
-export async function updateWallpaper(_generation: number, isCurrentGen: () => boolean): Promise<void> {
+export async function updateWallpaper(
+  _generation: number,
+  isCurrentGen: () => boolean
+): Promise<WallpaperData> {
   const bgElement = document.getElementById('bg');
-  if (!bgElement) return;
+  if (!bgElement) return getActiveWallpaper();
   try {
-    const { url, color } = await fetchRandomWallpaper();
-    if (!isCurrentGen()) return;
-    document.body.style.backgroundColor = color || '#555555';
+    const candidate = await fetchRandomWallpaper();
+    if (!isCurrentGen()) return getActiveWallpaper();
+    document.body.style.backgroundColor = candidate.color || '#555555';
     bgElement.classList.add('fading');
 
     const fadeOutPromise = new Promise<void>((resolve) => setTimeout(resolve, 1000));
-    let resolvedUrl = url;
+    let resolved: WallpaperData = candidate;
     try {
-      await Promise.all([fadeOutPromise, preloadImage(url)]);
-      saveCachedWallpaper({ url, color });
+      await Promise.all([fadeOutPromise, preloadImage(candidate.url)]);
+      saveCachedWallpaper(candidate);
     } catch (imgErr) {
       console.warn('Wallpaper image failed to load:', imgErr instanceof Error ? imgErr.message : String(imgErr));
       const cached = getCachedWallpaper();
-      if (cached && cached.url && cached.url !== url) {
+      if (cached && cached.url && cached.url !== candidate.url) {
         try {
           await preloadImage(cached.url);
-          resolvedUrl = cached.url;
+          resolved = cached;
         } catch {
-          resolvedUrl = FALLBACK_WALLPAPER.url;
-          await preloadImage(resolvedUrl).catch(() => {});
+          resolved = FALLBACK_WALLPAPER;
+          await preloadImage(resolved.url).catch(() => {});
         }
-      } else if (url !== FALLBACK_WALLPAPER.url) {
-        resolvedUrl = FALLBACK_WALLPAPER.url;
-        await preloadImage(resolvedUrl).catch(() => {});
+      } else if (candidate.url !== FALLBACK_WALLPAPER.url) {
+        resolved = FALLBACK_WALLPAPER;
+        await preloadImage(resolved.url).catch(() => {});
       }
     }
-    if (!isCurrentGen()) return;
-    bgElement.style.backgroundImage = `url("${resolvedUrl}")`;
+    if (!isCurrentGen()) return getActiveWallpaper();
+    activeWallpaper = resolved;
+    bgElement.style.backgroundImage = `url("${resolved.url}")`;
     bgElement.classList.remove('fading');
+    return resolved;
   } catch (error) {
     console.error('Error updating wallpaper:', error);
     bgElement.classList.remove('fading');
+    return getActiveWallpaper();
   }
 }
 

@@ -3,7 +3,13 @@ interface QuoteEntry {
   author: string;
 }
 
+interface OnThisDayEntry {
+  year: number;
+  text: string;
+}
+
 declare const GOODREADS_QUOTES_POOL_GZ: string;
+declare const ON_THIS_DAY_POOL_GZ: string;
 
 interface WallpaperPropertyValue<T> {
   value: T;

@@ -57,6 +57,14 @@
 						"value": "quotes"
 					},
 					{
+						"label": "About This Wallpaper",
+						"value": "photostory"
+					},
+					{
+						"label": "On This Day in History",
+						"value": "onthisday"
+					},
+					{
 						"label": "Synced Lyrics (LRCLIB)",
 						"value": "lyrics"
 					},

@@ -6,7 +6,7 @@ import {
 import {
   cleanupTypedInstance, freezeTypedInstance, generateText, getHasStartedInitialRender,
   getIsInitialLoad, getMainContentMode, getStartedWithSource, incrementQuoteGeneration,
-  renderQuoteContent, setHasStartedInitialRender, setIsInitialLoad, setMainContentMode,
+  renderMainContent, setHasStartedInitialRender, setIsInitialLoad, setMainContentMode,
   triggerRandomize, unfreezeTypedInstance
 } from './quote-renderer';
 import {
@@ -14,10 +14,10 @@ import {
   startClockLoop, stopClockLoop
 } from './style-config';
 import {
-  clearCountdownDisplay, clearRotationTimer, getBottomLeftMode, getNextChangeTime,
-  getPausedRemainingMs, getRotationTimeMs, hasRotationTimer, isWallpaperPausedState,
-  scheduleNextRotation, setBottomLeftMode, setPausedRemainingMs, setRotationTimeMs,
-  setWallpaperPausedFlag, startCountdown, stopCountdown
+  clearCountdownDisplay, clearRotationTimer, getActiveWallpaper, getBottomLeftMode,
+  getNextChangeTime, getPausedRemainingMs, getRotationTimeMs, hasRotationTimer,
+  isWallpaperPausedState, scheduleNextRotation, setBottomLeftMode, setPausedRemainingMs,
+  setRotationTimeMs, setWallpaperPausedFlag, startCountdown, stopCountdown
 } from './wallpaper-rotation';
 import { getWallpaperSource, setWallpaperSource } from './wallpaper-service';
 import {
@@ -45,7 +45,7 @@ function applyMainContentMode(nextMode: string): void {
   } else {
     setLyricsModeActive(false);
     if (typingEl) typingEl.style.display = '';
-    if (!getIsInitialLoad() && modeChanged) void renderQuoteContent();
+    if (!getIsInitialLoad() && modeChanged) void renderMainContent(getActiveWallpaper());
   }
 }
 

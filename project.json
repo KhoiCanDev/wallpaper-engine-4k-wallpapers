@@ -1,6 +1,6 @@
 {
 	"contentrating": "Everyone",
-	"description": "4K daily wallpapers from Bing & Windows Spotlight with typewriter quotes, digital clock, weather or countdown timer, and an audio visualizer.\r\n\r\nFeatures:\r\n• 4K Wallpapers: Bing Daily & Windows Spotlight with smooth transitions\r\n• Random Quotes: 400+ curated quotes with typewriter animation\r\n• 11 Audio Visualizer Styles: Centered Orb, Radial Bars, Beat Ripples, Bottom Bars, Segmented LED Bars, Symmetric Bars, Mirrored Wave, Spectrum Line, Bass Glow, Edge Vignette & Audio Bokeh Particles\r\n• Clock & Widget: Digital clock plus live weather or rotation countdown timer\r\n• Custom Styling: 10 monospace fonts, glass panel or text-shadow look, custom colors, taskbar spacing & 10/20/30 min rotation",
+	"description": "4K daily wallpapers from Bing Daily & Windows Spotlight with quotes, photo backstories, On This Day history, synced lyrics, digital clock, weather or countdown timer, and a 12-mode audio visualizer.\r\n\r\nFeatures:\r\n• 4K Wallpapers: Bing Daily & Windows Spotlight with smooth crossfade transitions, 10/20/30 min rotation, desktop shuffle button & offline caching\r\n• 5 Main Content Modes: Curated Quotes (400+ offline), About This Wallpaper (title, credit & Wikipedia backstory), On This Day in History (live feed + 366-day offline catalog), Synced Lyrics via LRCLIB (6 karaoke/word effects + on-screen timing offset), or Hidden\r\n• 12 Audio Visualizer Styles: Centered Orb, Radial Bars, Beat Ripples, Bottom Bars, Segmented LED Bars, Symmetric Bars, Mirrored Wave, Spectrum Line, Bass Glow, Ambient Edge Vignette, Audio Bokeh Particles & procedural Stickman Dancer\r\n• Clock & Secondary Widget: Digital clock plus live Open-Meteo weather (auto IP city or Lat,Lon) or rotation countdown timer\r\n• Drag-and-Drop & Custom Styling: Repositionable desktop elements (with Lock & Reset), 10 bundled monospace fonts, translucent panel or minimalist text-shadow look, custom colors & taskbar spacing",
 	"file": "index.html",
 	"general": {
 		"properties": {
@@ -573,7 +573,7 @@
 	"tags": [
 		"Nature"
 	],
-	"title": "4K Wallpaper with Quotes",
+	"title": "4K Daily Wallpapers — Quotes, Synced Lyrics, History & Visualizer",
 	"type": "Web",
 	"version": 3,
 	"visibility": "public",

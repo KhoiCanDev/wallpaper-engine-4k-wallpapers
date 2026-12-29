@@ -7,12 +7,12 @@ Instructions for AI coding assistants working on this repository. Distilled from
 ## 1. Project Structure & Build Workflow
 
 - **Source files (edit these)**:
-  - `index.html`, `style.css`, `script.ts`, `project.json`, `preview.jpg`
-  - `tsconfig.json`, `tsconfig.scrapers.json`, `types/wallpaper-engine.d.ts` — strict TypeScript configs and Wallpaper Engine global ambient declarations
+  - `index.html`, `style.css`, `script.ts`, `project.json`, `preview.jpg`, `STEAM-DESC.md`
+  - `tsconfig.json`, `tsconfig.scrapers.json`, `tsconfig.tests.json`, `types/wallpaper-engine.d.ts` — strict TypeScript configs and Wallpaper Engine global ambient declarations
   - `fonts/*.woff2` — locally bundled Latin fonts (no external Google Fonts `@import` or CDNs)
-  - `scrapers/` — TypeScript Node.js scrapers (`enrich.ts`, `goodreads-scraper.ts`, `goodreads-parser.ts`, `utils.ts`, `types.ts`), compiled and run on demand via `npm run enrich` (`scripts/run-enrich.js` via `esbuild`) to grow `catalogs/quotes-catalog.json`, and never included in `dist/`
-  - `catalogs/quotes-catalog.json` — persistent growing Goodreads quotes JSON catalog (<= 50 words, with `likes` and `tags`; `npm run enrich` merges new scraped pages into it and `build.js` injects `{ quote, author }` directly into `dist/bundle.js`)
-  - `services/` — modular TypeScript runtime services (`property-handler.ts`, `wallpaper-service.ts`, `wallpaper-rotation.ts`, `quote-service.ts`, `quote-renderer.ts`, `clock-service.ts`, `weather-service.ts`, `style-config.ts`, `drag-service.ts`, `drag/position-store.ts`), plus:
+  - `scrapers/` — TypeScript Node.js scrapers (`enrich.ts`, `goodreads-scraper.ts`, `goodreads-parser.ts`, `enrich-history.ts`, `on-this-day-scraper.ts`, `utils.ts`, `types.ts`), compiled and run on demand via `npm run enrich` (`scripts/run-enrich.js`) and `npm run enrich:history` (`scripts/run-enrich-history.js`) to populate `catalogs/`, and never included in `dist/`
+  - `catalogs/quotes-catalog.json` & `catalogs/on-this-day-catalog.json` — persistent offline Goodreads quotes catalog (<= 50 words) and 366-day Wikipedia On This Day historical catalog (<= 45 words), gzip-compressed and injected by `build.js` directly into `dist/bundle.js`
+  - `services/` — modular TypeScript runtime services (`property-handler.ts`, `wallpaper-service.ts`, `wallpaper-rotation.ts`, `quote-service.ts`, `photo-story-service.ts`, `on-this-day-service.ts`, `quote-renderer.ts`, `text-utils.ts`, `clock-service.ts`, `weather-service.ts`, `style-config.ts`, `drag-service.ts`, `drag/position-store.ts`), plus:
     - `services/lyrics-service.ts` & `services/lyrics/*.ts` — Wallpaper Engine media integration, lyrics API/cache, LRC/YAML parsing, and synced rendering
     - `services/audio-visualizer.ts`, `services/audio/*.ts`, & `services/audio/dancer/*.ts` — FPS-limited `<canvas>` visualizer (`orb`, `bars`, `wave`, `glow`, `radial`, `particles`, `dancer`, `off`)
   - **Typecheck, Build & Catalog Enrichment**:
@@ -57,6 +57,8 @@ Instructions for AI coding assistants working on this repository. Distilled from
 
 ## 4. `project.json` & Workshop Publishing Rules
 
+- **Workshop metadata sync (`STEAM-DESC.md` & `project.json`)**:
+  - Whenever user-facing features, modes, visualizers, widgets, or settings are added, changed, or removed, **always update `STEAM-DESC.md`** (both the Steam BBCode listing description and the plain-text mirror) **and keep `title` / `description` in `project.json` in sync** (`title` `<= 128` chars, `description` `<= 8,000` UTF-8 bytes; never copied as a markdown file into `dist/`).
 - **Editor sync**: Close the Wallpaper Engine editor (**File > Quit**) before editing `project.json` on disk, then reopen (**File > Open Recent**); otherwise the editor overwrites the file with its in-memory copy.
 - **Locked/validated keys**:
   - Never alter `type`, `file`, `preview`, `version`, `workshopid`, or `workshopurl`.
